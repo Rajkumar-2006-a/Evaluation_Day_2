@@ -20,11 +20,11 @@ def find(serial_no):
 #to send mail 
 def remainder():
     tommorow=add_days(today(),1)
-    doc=frappe.db.get_list('Serial No',fields=['name','email'],filters={'status':'Delivered','warranty_expiry_date':tommorow})
+    doc=frappe.db.get_list('Serial No',fields=['name','custom_customer_email'],filters={'status':'Delivered','warranty_expiry_date':tommorow})
     for i in doc:
-        if i.email:
+        if i.custom_customer_email:
             frappe.sendmail(
-                recipients=[i.email],
+                recipients=[i.custom_customer_email],
                 subject="Warranty Expiry Reminder",
                 message=f"""Dear Customer,<br><br>
                 Your product {i.name} warranty will expire tomorrow.

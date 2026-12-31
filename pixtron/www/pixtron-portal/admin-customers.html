@@ -1,0 +1,74 @@
+{% extends "templates/includes/pixtron_admin/base.html" %}
+
+{% block admin_content %}
+<div class="pa-head">
+	<div>
+		<h1 class="pa-title">Customer Management</h1>
+		<p class="pa-sub">End customers (excluding dealer accounts), registered TVs, warranty, installation, and service history</p>
+	</div>
+	<div class="pa-actions"><a href="/app/customer?custom_is_dealer=0" class="pa-btn pa-btn-secondary">Open in Desk</a></div>
+</div>
+
+<form method="get" action="/pixtron-portal/admin-customers" class="pa-toolbar">
+	<input type="text" name="search" value="{{ c.search }}" class="pa-input" placeholder="Search customer, email, or serial..." style="width:300px;">
+	<button type="submit" class="pa-btn pa-btn-secondary pa-btn-sm">Search</button>
+	<span style="margin-left:auto; font-size:12px; color:var(--pa-muted);">{{ c.total }} end customers</span>
+</form>
+
+<section class="pa-card pa-card-flush">
+	<div class="pa-table-wrap">
+		<table class="pa-table">
+			<thead><tr><th>Customer</th><th>Email</th><th>Products</th><th>Associated Dealer</th><th>Warranty</th><th>Installation</th><th>Open Claims</th><th style="text-align:right;">Action</th></tr></thead>
+			<tbody>
+				{% for r in c.customers %}
+				<tr>
+					<td><strong>{{ r.customer_name }}</strong></td>
+					<td>{{ r.email }}</td>
+					<td class="pa-mono">{{ r.registered_products }}</td>
+					<td>{{ r.associated_dealer }}</td>
+					<td><span class="pa-badge pa-badge-{{ 'green' if r.warranty_status == 'Active' else ('red' if r.warranty_status == 'Expired' else 'grey') }}">{{ r.warranty_status }}</span></td>
+					<td>{{ r.installation_status }}</td>
+					<td class="pa-mono">{{ r.open_complaints }}</td>
+					<td style="text-align:right;"><button type="button" class="pa-btn pa-btn-secondary pa-btn-sm" data-cust-view="{{ r.name }}">Details</button></td>
+				</tr>
+				{% else %}<tr><td colspan="8" class="pa-empty">No end customers found.</td></tr>{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</section>
+
+<div id="paCustModal" class="pa-modal-bg" role="dialog" aria-modal="true">
+	<div class="pa-modal">
+		<div class="pa-card-head"><h2 id="paCustModalTitle" class="pa-card-title">Customer Profile</h2><button type="button" class="pa-btn pa-btn-ghost pa-btn-sm" onclick="document.getElementById('paCustModal').classList.remove('open')">Close</button></div>
+		<div id="paCustModalBody"></div>
+	</div>
+</div>
+{% endblock %}
+
+{% block admin_scripts %}
+<script>
+(function () {
+	const esc = PixtronAdmin.esc;
+	document.addEventListener("click", function (e) {
+		const btn = e.target.closest("[data-cust-view]");
+		if (!btn) return;
+		const name = btn.getAttribute("data-cust-view");
+		const modal = document.getElementById("paCustModal");
+		document.getElementById("paCustModalTitle").textContent = name;
+		document.getElementById("paCustModalBody").innerHTML = "Loading...";
+		modal.classList.add("open");
+		PixtronAdmin.call("pixtron.portal.admin.api.get_admin_customer_detail", { customer_name: name }).then(function (d) {
+			document.getElementById("paCustModalBody").innerHTML =
+				'<div class="pa-kv" style="margin-bottom:16px;">'
+				+ '<div><div class="pa-kv-k">Registered TVs</div><div class="pa-kv-v">' + d.serials.length + '</div></div>'
+				+ '<div><div class="pa-kv-k">Warranties</div><div class="pa-kv-v">' + d.warranties.length + '</div></div>'
+				+ '<div><div class="pa-kv-k">Installations</div><div class="pa-kv-v">' + d.installations.length + '</div></div>'
+				+ '<div><div class="pa-kv-k">Claims / Visits</div><div class="pa-kv-v">' + d.claims.length + ' / ' + d.visits.length + '</div></div></div>'
+				+ '<div class="pa-card-title" style="margin-bottom:8px;">Serials</div>'
+				+ (d.serials.length ? d.serials.map(function (s) { return '<div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--pa-border);"><a class="pa-mono" style="color:var(--pa-accent);" href="/pixtron-portal/admin-traceability?serial_no=' + encodeURIComponent(s.name) + '">' + esc(s.name) + '</a><span>' + esc(s.item_name || s.item_code) + ' · Exp ' + esc(s.warranty_expiry_date || "—") + '</span></div>'; }).join("") : '<div class="pa-empty">No linked serials.</div>')
+				+ '<div style="margin-top:14px;"><a href="/app/customer/' + encodeURIComponent(d.customer.name) + '" class="pa-btn pa-btn-secondary pa-btn-sm">Open in Desk</a></div>';
+		});
+	});
+})();
+</script>
+{% endblock %}

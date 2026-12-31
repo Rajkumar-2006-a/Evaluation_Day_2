@@ -1,0 +1,82 @@
+{% extends "templates/includes/pixtron_admin/base.html" %}
+
+{% block admin_content %}
+{% set s = sp.summary %}
+<div class="pa-head">
+	<div>
+		<h1 class="pa-title">Supplier &amp; Component Analytics</h1>
+		<p class="pa-sub">SKD component purchases, Purchase Receipts, outstanding payables, and recorded rejections</p>
+	</div>
+	<div class="pa-actions"><a href="/app/supplier" class="pa-btn pa-btn-secondary">Open Suppliers in Desk</a></div>
+</div>
+
+<div class="pa-alert">{{ sp.traceability_note }}</div>
+
+<section class="pa-kpi-grid-6">
+	<div class="pa-kpi"><div class="pa-kpi-label">Suppliers</div><div class="pa-kpi-val">{{ s.total_suppliers }}</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Purchase Orders</div><div class="pa-kpi-val">{{ s.total_pos }}</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Purchase Receipts</div><div class="pa-kpi-val">{{ s.total_prs }}</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Total Purchased</div><div class="pa-kpi-val">&#8377;{{ "{:,.0f}".format(s.total_purchased) }}</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Outstanding</div><div class="pa-kpi-val">&#8377;{{ "{:,.0f}".format(s.outstanding) }}</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Rejected Qty</div><div class="pa-kpi-val">{{ "{:g}".format(s.total_rejected) }}</div></div>
+</section>
+
+<div class="pa-grid-2">
+	<section class="pa-card pa-card-flush">
+		<div class="pa-card-head" style="padding:16px 20px 0;"><h2 class="pa-card-title">Supplier Summary</h2></div>
+		<div class="pa-table-wrap" style="margin-top:10px;">
+			<table class="pa-table">
+				<thead><tr><th>Supplier</th><th>Total Purchase</th><th>Outstanding</th><th>Received</th><th>Rejected</th><th>Receipt Defect %</th></tr></thead>
+				<tbody>
+					{% for r in sp.suppliers %}
+					<tr>
+						<td><strong>{{ r.supplier_name }}</strong></td>
+						<td class="pa-mono">&#8377;{{ "{:,.0f}".format(r.total_purchase) }}</td>
+						<td class="pa-mono">&#8377;{{ "{:,.0f}".format(r.outstanding) }}</td>
+						<td class="pa-mono">{{ "{:g}".format(r.received_qty) }}</td>
+						<td class="pa-mono">{{ "{:g}".format(r.rejected_qty) }}</td>
+						<td class="pa-mono">{{ (r.defect_rate ~ '%') if r.defect_rate is not none else 'N/A' }}</td>
+					</tr>
+					{% else %}<tr><td colspan="6" class="pa-empty">No suppliers found.</td></tr>{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</section>
+
+	<section class="pa-card">
+		<h2 class="pa-card-title" style="margin-bottom:12px;">SKD Component Categories</h2>
+		{% set max_cat = (sp.categories | map(attribute='amount') | max) if sp.categories else 1 %}
+		{% if sp.categories %}
+		<div class="pa-bar-list">
+			{% for c in sp.categories %}
+			<div>
+				<div class="pa-bar-top"><span>{{ c.category }}</span><span class="pa-mono">{{ "{:g}".format(c.qty) }} qty · &#8377;{{ "{:,.0f}".format(c.amount) }}</span></div>
+				<div class="pa-bar"><div class="pa-bar-fill" style="width:{{ ((c.amount / (max_cat or 1)) * 100) | round | int }}%;"></div></div>
+			</div>
+			{% endfor %}
+		</div>
+		{% else %}<div class="pa-empty">No component purchase receipts.</div>{% endif %}
+	</section>
+</div>
+
+<section class="pa-card pa-card-flush">
+	<div class="pa-card-head" style="padding:16px 20px 0;"><h2 class="pa-card-title">Component Purchase History</h2></div>
+	<div class="pa-table-wrap" style="margin-top:10px;">
+		<table class="pa-table">
+			<thead><tr><th>Component</th><th>Category</th><th>Supplier</th><th>Qty</th><th>Avg Rate</th><th>Amount</th></tr></thead>
+			<tbody>
+				{% for c in sp.components %}
+				<tr>
+					<td>{{ c.item_name }} <span class="pa-mono" style="color:var(--pa-muted);">{{ c.item_code }}</span></td>
+					<td>{{ c.category }}</td>
+					<td>{{ c.supplier }}</td>
+					<td class="pa-mono">{{ "{:g}".format(c.qty) }}</td>
+					<td class="pa-mono">&#8377;{{ "{:,.0f}".format(c.avg_rate) }}</td>
+					<td class="pa-mono">&#8377;{{ "{:,.0f}".format(c.amount) }}</td>
+				</tr>
+				{% else %}<tr><td colspan="6" class="pa-empty">No purchase receipts recorded.</td></tr>{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</section>
+{% endblock %}

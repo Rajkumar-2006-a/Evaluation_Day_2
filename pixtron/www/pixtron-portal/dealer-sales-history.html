@@ -1,0 +1,201 @@
+{% extends "templates/includes/pixtron_portal/base.html" %}
+{% from "templates/includes/pixtron_portal/macros.html" import status_badge, serial_copy %}
+
+{% block portal_content %}
+<div class="px-page-head">
+	<div>
+		<h1 class="px-page-title">Sales History</h1>
+		<p class="px-page-sub">Authorized Dealer Sales Registrations and historical warranty-linked sales</p>
+	</div>
+	<div class="px-page-actions">
+		<a href="/api/method/pixtron.portal.api.export_dealer_sales?search={{ filters.search | urlencode }}&amp;item_code={{ filters.item_code | urlencode }}&amp;warranty_status={{ filters.warranty_status | urlencode }}&amp;from_date={{ filters.from_date | urlencode }}&amp;to_date={{ filters.to_date | urlencode }}"
+			class="px-btn px-btn-secondary">
+			<span>Export CSV</span>
+		</a>
+		<a href="/pixtron-portal/dealer-register-sale" class="px-btn px-btn-primary">Register New Sale</a>
+	</div>
+</div>
+
+<form method="get" action="/pixtron-portal/dealer-sales-history" class="px-toolbar">
+	<div class="px-search-wrap">
+		<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+		<input type="text" name="search" value="{{ filters.search }}" class="px-input" placeholder="Search sale ID, serial, customer..." autocomplete="off">
+	</div>
+	<select name="item_code" class="px-select" aria-label="Filter by product">
+		<option value="">All products</option>
+		{% for opt in sales.product_options %}
+		<option value="{{ opt.item_code }}" {% if filters.item_code == opt.item_code %}selected{% endif %}>{{ opt.product_name }}</option>
+		{% endfor %}
+	</select>
+	<select name="warranty_status" class="px-select" aria-label="Filter by warranty status">
+		<option value="">All warranty statuses</option>
+		<option value="Registration Pending" {% if filters.warranty_status == "Registration Pending" %}selected{% endif %}>Registration Pending</option>
+		<option value="Active" {% if filters.warranty_status == "Active" %}selected{% endif %}>Active</option>
+		<option value="Expiring Soon" {% if filters.warranty_status == "Expiring Soon" %}selected{% endif %}>Expiring Soon</option>
+		<option value="Expired" {% if filters.warranty_status == "Expired" %}selected{% endif %}>Expired</option>
+	</select>
+	<input type="date" name="from_date" value="{{ filters.from_date }}" class="px-input" aria-label="Purchase date from">
+	<input type="date" name="to_date" value="{{ filters.to_date }}" class="px-input" aria-label="Purchase date to">
+	<button type="submit" class="px-btn px-btn-secondary px-btn-sm">Apply</button>
+	{% if filters.search or filters.item_code or filters.warranty_status or filters.from_date or filters.to_date %}
+	<a href="/pixtron-portal/dealer-sales-history" class="px-btn px-btn-ghost px-btn-sm">Reset</a>
+	{% endif %}
+	<span class="px-result-count">{{ sales.total }} record{{ '' if sales.total == 1 else 's' }}</span>
+</form>
+
+<section class="px-card" style="padding:0; overflow:hidden;">
+	{% if sales["items"] %}
+	<div class="px-table-wrap">
+		<table class="px-table">
+			<thead>
+				<tr>
+					<th>Sale ID</th>
+					<th>Product</th>
+					<th>Serial Number</th>
+					<th>Customer</th>
+					<th>Purchase Date</th>
+					<th>Selling Price</th>
+					<th>Invoice</th>
+					<th>Warranty</th>
+					<th style="text-align:right;">Actions</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for row in sales["items"] %}
+				<tr>
+					<td>
+						{% if row.is_legacy %}
+						<span class="px-badge px-badge-grey">Legacy</span>
+						{% else %}
+						<span style="font-family:var(--px-mono); font-size:12.5px;">{{ row.sale_id }}</span>
+						{% endif %}
+					</td>
+					<td>{{ row.product_name }}</td>
+					<td>{{ serial_copy(row.serial_no) }}</td>
+					<td>{{ row.customer_name }}</td>
+					<td>{{ row.purchase_date or "—" }}</td>
+					<td>
+						{% if row.selling_price is not none %}
+							&#8377;{{ "{:,.0f}".format(row.selling_price) }}
+						{% else %}
+							<span style="color:var(--px-ink-subtle);">N/A</span>
+						{% endif %}
+					</td>
+					<td>{{ row.invoice_number or "—" }}</td>
+					<td>{{ status_badge(row.warranty_status, row.warranty_color) }}</td>
+					<td style="text-align:right; white-space:nowrap;">
+						<div style="display:inline-flex; gap:6px; align-items:center;">
+							{% if row.can_register_warranty %}
+							<a href="/pixtron-portal/dealer-warranty?serial_no={{ row.serial_no | urlencode }}" class="px-btn px-btn-primary px-btn-sm">Register Warranty</a>
+							{% endif %}
+							{% if row.sale_id %}
+							<button type="button" class="px-btn px-btn-secondary px-btn-sm" data-view-sale="{{ row.sale_id }}">Details</button>
+							{% endif %}
+						</div>
+					</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<div class="px-empty">
+		<div class="px-empty-title">No sales found</div>
+		<p>No recorded or historical sales match the current filter.</p>
+		<a href="/pixtron-portal/dealer-register-sale" class="px-btn px-btn-primary px-btn-sm">Register New Sale</a>
+	</div>
+	{% endif %}
+</section>
+
+{% if sales.total_pages > 1 %}
+<div class="px-pagination" aria-label="Sales history pagination">
+	{% if sales.page > 1 %}
+	<a class="px-btn px-btn-secondary px-btn-sm" href="?search={{ filters.search | urlencode }}&amp;item_code={{ filters.item_code | urlencode }}&amp;warranty_status={{ filters.warranty_status | urlencode }}&amp;from_date={{ filters.from_date | urlencode }}&amp;to_date={{ filters.to_date | urlencode }}&amp;page={{ sales.page - 1 }}">Previous</a>
+	{% endif %}
+	<span style="font-size:13px; color:var(--px-ink-muted);">Page {{ sales.page }} of {{ sales.total_pages }}</span>
+	{% if sales.page < sales.total_pages %}
+	<a class="px-btn px-btn-secondary px-btn-sm" href="?search={{ filters.search | urlencode }}&amp;item_code={{ filters.item_code | urlencode }}&amp;warranty_status={{ filters.warranty_status | urlencode }}&amp;from_date={{ filters.from_date | urlencode }}&amp;to_date={{ filters.to_date | urlencode }}&amp;page={{ sales.page + 1 }}">Next</a>
+	{% endif %}
+</div>
+{% endif %}
+
+<!-- Sale Details Modal -->
+<div id="pxSaleModal" class="px-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pxSaleModalTitle">
+	<div class="px-modal">
+		<div class="px-card-head" style="margin-bottom:16px;">
+			<div>
+				<h2 id="pxSaleModalTitle" class="px-card-title">Sale Details</h2>
+				<p id="pxSaleModalSub" class="px-card-desc"></p>
+			</div>
+			<button id="pxSaleModalClose" type="button" class="px-btn px-btn-ghost px-btn-sm">Close</button>
+		</div>
+		<div id="pxSaleModalBody"></div>
+	</div>
+</div>
+{% endblock %}
+
+{% block portal_scripts %}
+<script>
+(function () {
+	"use strict";
+	const modal = document.getElementById("pxSaleModal");
+	const closeBtn = document.getElementById("pxSaleModalClose");
+	const titleEl = document.getElementById("pxSaleModalTitle");
+	const subEl = document.getElementById("pxSaleModalSub");
+	const bodyEl = document.getElementById("pxSaleModalBody");
+	const esc = PixtronPortal.escapeHtml;
+
+	function closeModal() { modal.classList.remove("open"); }
+	closeBtn.addEventListener("click", closeModal);
+	modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
+	document.addEventListener("keydown", function (e) {
+		if (e.key === "Escape" && modal.classList.contains("open")) closeModal();
+	});
+
+	document.addEventListener("click", function (e) {
+		const btn = e.target.closest("[data-view-sale]");
+		if (!btn) return;
+		const saleId = btn.getAttribute("data-view-sale");
+		titleEl.textContent = saleId;
+		subEl.textContent = "Loading transaction...";
+		bodyEl.innerHTML = '<div style="padding:18px 0; color:var(--px-ink-muted);">Fetching sale record...</div>';
+		modal.classList.add("open");
+
+		PixtronPortal.call("pixtron.portal.api.get_dealer_sale_details", { sale_id: saleId })
+			.then(function (d) {
+				titleEl.textContent = d.sale_id;
+				subEl.textContent = d.product_name + " · " + d.serial_no;
+				let html = '<div class="px-kv-grid" style="margin-bottom:18px;">'
+					+ '<div><div class="px-mini-label">Product</div><div class="px-mini-val">' + esc(d.product_name) + '</div></div>'
+					+ '<div><div class="px-mini-label">Serial Number</div><div class="px-mini-val" style="font-family:var(--px-mono);">' + esc(d.serial_no) + '</div></div>'
+					+ '<div><div class="px-mini-label">Delivery Note</div><div class="px-mini-val" style="font-family:var(--px-mono);">' + esc(d.delivery_note || "—") + '</div></div>'
+					+ '<div><div class="px-mini-label">Customer</div><div class="px-mini-val">' + esc(d.customer_name) + '</div></div>'
+					+ '<div><div class="px-mini-label">Customer Email</div><div class="px-mini-val">' + esc(d.customer_email || "—") + '</div></div>'
+					+ '<div><div class="px-mini-label">Mobile (Masked)</div><div class="px-mini-val" style="font-family:var(--px-mono);">' + esc(d.mobile_masked || "—") + '</div></div>'
+					+ '<div><div class="px-mini-label">Purchase Date</div><div class="px-mini-val">' + esc(d.purchase_date || "—") + '</div></div>'
+					+ '<div><div class="px-mini-label">Selling Price</div><div class="px-mini-val">₹' + Number(d.selling_price || 0).toLocaleString("en-IN") + '</div></div>'
+					+ '<div><div class="px-mini-label">Invoice Number</div><div class="px-mini-val">' + esc(d.invoice_number || "—") + '</div></div>'
+					+ '<div><div class="px-mini-label">Warranty Status</div><div class="px-mini-val">' + PixtronPortal.renderBadge(d.warranty_status) + '</div></div>'
+					+ '<div><div class="px-mini-label">Warranty ID</div><div class="px-mini-val" style="font-family:var(--px-mono);">' + esc(d.warranty_registration || "Pending") + '</div></div>'
+					+ '</div>';
+				if (d.remarks) {
+					html += '<div style="border-top:1px solid var(--px-border); padding-top:12px; margin-bottom:16px;"><div class="px-mini-label">Remarks</div><div style="font-size:13.5px; color:var(--px-ink-secondary); margin-top:4px;">' + esc(d.remarks) + '</div></div>';
+				}
+				html += '<div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">';
+				if (d.has_invoice && d.invoice_url) {
+					html += '<a href="' + esc(d.invoice_url) + '" class="px-btn px-btn-secondary px-btn-sm">Download Invoice</a>';
+				}
+				if (!d.warranty_registration) {
+					html += '<a href="/pixtron-portal/dealer-warranty?serial_no=' + encodeURIComponent(d.serial_no) + '" class="px-btn px-btn-primary px-btn-sm">Register Warranty</a>';
+				}
+				html += '</div>';
+				bodyEl.innerHTML = html;
+			})
+			.catch(function () {
+				subEl.textContent = "";
+				bodyEl.innerHTML = '<div style="color:var(--px-red-text); padding:12px 0;">Unable to load this sale record.</div>';
+			});
+	});
+})();
+</script>
+{% endblock %}

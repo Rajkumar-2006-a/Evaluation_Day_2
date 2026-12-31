@@ -1,0 +1,243 @@
+{% extends "templates/includes/pixtron_portal/base.html" %}
+{% from "templates/includes/pixtron_portal/macros.html" import status_badge, serial_copy %}
+
+{% block portal_content %}
+<div class="px-page-head">
+	<div>
+		<h1 class="px-page-title">Warranty Registration</h1>
+		<p class="px-page-sub">Activate end-customer warranties for sold products using your recorded Dealer Sales Registrations</p>
+	</div>
+	<div class="px-page-actions">
+		<a href="/pixtron-portal/dealer-register-sale" class="px-btn px-btn-secondary">Register New Sale</a>
+	</div>
+</div>
+
+<!-- Pending Registrations -->
+<section class="px-card" style="margin-bottom:24px;">
+	<div class="px-card-head">
+		<div>
+			<h2 class="px-card-title">Pending Warranty Registrations</h2>
+			<p class="px-card-desc">Select a sold television below to activate its warranty</p>
+		</div>
+		<span class="px-badge px-badge-orange">{{ pending | length }} pending</span>
+	</div>
+
+	{% if pending %}
+	<div class="px-form-grid" style="margin-bottom:20px;">
+		<div class="px-field" style="grid-column:1 / -1;">
+			<label for="pxWarSerialSelect">Sold Product *</label>
+			<select id="pxWarSerialSelect" class="px-select">
+				<option value="">-- Choose a sold television awaiting warranty --</option>
+				{% for r in pending %}
+				<option value="{{ r.serial_no }}" {% if preselect_serial == r.serial_no %}selected{% endif %}>
+					{{ r.serial_no }} — {{ r.product_name }} · {{ r.customer_name }} ({{ r.sale_id }})
+				</option>
+				{% endfor %}
+			</select>
+		</div>
+	</div>
+
+	<div id="pxWarDetails" style="display:none; background:var(--px-bg); border:1px solid var(--px-border); border-radius:var(--px-r-md); padding:18px; margin-bottom:18px;"></div>
+
+	<div id="pxWarMsg" class="px-alert-banner" style="display:none;"></div>
+
+	<div style="display:flex; justify-content:flex-end;">
+		<button id="pxWarActivateBtn" type="button" class="px-btn px-btn-primary" disabled>Register Warranty</button>
+	</div>
+
+	<div class="px-table-wrap" style="margin-top:24px; border-top:1px solid var(--px-border); padding-top:16px;">
+		<table class="px-table">
+			<thead>
+				<tr>
+					<th>Serial</th>
+					<th>Product</th>
+					<th>Sale ID</th>
+					<th>Customer</th>
+					<th>Purchase Date</th>
+					<th style="text-align:right;">Action</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for r in pending %}
+				<tr>
+					<td>{{ serial_copy(r.serial_no) }}</td>
+					<td>{{ r.product_name }}</td>
+					<td><span style="font-family:var(--px-mono); font-size:12.5px;">{{ r.sale_id }}</span></td>
+					<td>{{ r.customer_name }}</td>
+					<td>{{ r.purchase_date or "—" }}</td>
+					<td style="text-align:right;">
+						<button type="button" class="px-btn px-btn-secondary px-btn-sm" data-pick-war="{{ r.serial_no }}">Select</button>
+					</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<div class="px-empty">
+		<div class="px-empty-title">No pending warranty registrations</div>
+		<p>Every recorded sale already has a warranty registered. Record a new sale first to register another warranty.</p>
+		<a href="/pixtron-portal/dealer-register-sale" class="px-btn px-btn-primary px-btn-sm">Register New Sale</a>
+	</div>
+	{% endif %}
+</section>
+
+<!-- Already Registered -->
+<section class="px-card" style="padding:0; overflow:hidden;">
+	<div class="px-card-head" style="padding:20px 24px 0;">
+		<div>
+			<h2 class="px-card-title">Registered Warranties</h2>
+			<p class="px-card-desc">Active, expiring, and historical warranty registrations for your sales</p>
+		</div>
+		<span class="px-badge px-badge-green">{{ registered | length }} registered</span>
+	</div>
+	{% if registered %}
+	<div class="px-table-wrap" style="margin-top:14px;">
+		<table class="px-table">
+			<thead>
+				<tr>
+					<th>Serial</th>
+					<th>Product</th>
+					<th>Customer</th>
+					<th>Purchase Date</th>
+					<th>Warranty ID</th>
+					<th>Status</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for r in registered %}
+				<tr>
+					<td>{{ serial_copy(r.serial_no) }}</td>
+					<td>{{ r.product_name }}</td>
+					<td>
+						{{ r.customer_name }}
+						{% if r.is_legacy %}<span class="px-badge px-badge-grey" style="margin-left:6px;">Legacy</span>{% endif %}
+					</td>
+					<td>{{ r.purchase_date or "—" }}</td>
+					<td><span style="font-family:var(--px-mono); font-size:12.5px;">{{ r.warranty_reg_id }}</span></td>
+					<td>{{ status_badge(r.warranty_status, r.warranty_color) }}</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<div class="px-empty">
+		<div class="px-empty-title">No warranties registered yet</div>
+		<p>Activated warranties will appear here once submitted.</p>
+	</div>
+	{% endif %}
+</section>
+
+<!-- Confirm Modal -->
+<div id="pxWarConfirmModal" class="px-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pxWarConfirmTitle">
+	<div class="px-modal" style="max-width:460px;">
+		<h2 id="pxWarConfirmTitle" class="px-card-title" style="margin-bottom:8px;">Confirm Warranty Activation</h2>
+		<p id="pxWarConfirmText" class="px-card-desc" style="margin-bottom:20px;"></p>
+		<div style="display:flex; justify-content:flex-end; gap:8px;">
+			<button id="pxWarCancelBtn" type="button" class="px-btn px-btn-secondary px-btn-sm">Cancel</button>
+			<button id="pxWarConfirmSubmitBtn" type="button" class="px-btn px-btn-primary px-btn-sm">Confirm &amp; Register</button>
+		</div>
+	</div>
+</div>
+
+<script id="pxPendingWarData" type="application/json">{{ pending | tojson }}</script>
+{% endblock %}
+
+{% block portal_scripts %}
+<script>
+(function () {
+	"use strict";
+	const dataEl = document.getElementById("pxPendingWarData");
+	const sel = document.getElementById("pxWarSerialSelect");
+	if (!dataEl || !sel) return;
+
+	const pending = JSON.parse(dataEl.textContent || "[]");
+	const bySerial = {};
+	pending.forEach(function (r) { bySerial[r.serial_no] = r; });
+
+	const esc = PixtronPortal.escapeHtml;
+	const box = document.getElementById("pxWarDetails");
+	const btn = document.getElementById("pxWarActivateBtn");
+	const msg = document.getElementById("pxWarMsg");
+	const modal = document.getElementById("pxWarConfirmModal");
+	const confirmText = document.getElementById("pxWarConfirmText");
+	const confirmSubmit = document.getElementById("pxWarConfirmSubmitBtn");
+	const cancelBtn = document.getElementById("pxWarCancelBtn");
+
+	function renderSelected() {
+		const r = bySerial[sel.value];
+		msg.style.display = "none";
+		if (!r) {
+			box.style.display = "none";
+			btn.disabled = true;
+			return;
+		}
+		box.innerHTML =
+			'<div class="px-kv-grid">'
+			+ '<div><div class="px-mini-label">Product</div><div class="px-mini-val">' + esc(r.product_name) + '</div></div>'
+			+ '<div><div class="px-mini-label">Serial Number</div><div class="px-mini-val" style="font-family:var(--px-mono);">' + esc(r.serial_no) + '</div></div>'
+			+ '<div><div class="px-mini-label">Sale Reference</div><div class="px-mini-val" style="font-family:var(--px-mono);">' + esc(r.sale_id) + '</div></div>'
+			+ '<div><div class="px-mini-label">Customer</div><div class="px-mini-val">' + esc(r.customer_name) + '</div></div>'
+			+ '<div><div class="px-mini-label">Purchase Date</div><div class="px-mini-val">' + esc(r.purchase_date || "—") + '</div></div>'
+			+ '<div><div class="px-mini-label">Warranty Status</div><div class="px-mini-val">' + PixtronPortal.renderBadge(r.warranty_status) + '</div></div>'
+			+ '</div>';
+		box.style.display = "block";
+		btn.disabled = false;
+	}
+
+	sel.addEventListener("change", renderSelected);
+	document.addEventListener("click", function (e) {
+		const p = e.target.closest("[data-pick-war]");
+		if (p) {
+			sel.value = p.getAttribute("data-pick-war");
+			renderSelected();
+			sel.scrollIntoView({ behavior: "smooth", block: "center" });
+		}
+	});
+
+	btn.addEventListener("click", function () {
+		const r = bySerial[sel.value];
+		if (!r) return;
+		confirmText.textContent = "Register warranty for " + r.product_name + " (" + r.serial_no + ") under customer " + r.customer_name + " using purchase date " + (r.purchase_date || "today") + "?";
+		modal.classList.add("open");
+	});
+	cancelBtn.addEventListener("click", function () { modal.classList.remove("open"); });
+	modal.addEventListener("click", function (e) { if (e.target === modal) modal.classList.remove("open"); });
+
+	confirmSubmit.addEventListener("click", function () {
+		const r = bySerial[sel.value];
+		if (!r) return;
+		confirmSubmit.disabled = true;
+		confirmSubmit.textContent = "Registering...";
+		PixtronPortal.call("pixtron.portal.api.register_dealer_warranty", {
+			serial_no: r.serial_no,
+			purchase_date: r.purchase_date || "",
+		}).then(function (res) {
+			modal.classList.remove("open");
+			PixtronPortal.showToast("Warranty registered: " + res.warranty_reg_id);
+			setTimeout(function () { window.location.href = "/pixtron-portal/dealer-warranty"; }, 700);
+		}).catch(function (err) {
+			modal.classList.remove("open");
+			let text = "Unable to register warranty for this serial number.";
+			if (err && err.responseJSON && err.responseJSON._server_messages) {
+				try {
+					const parsed = JSON.parse(err.responseJSON._server_messages);
+					const first = JSON.parse(parsed[0]);
+					if (first && first.message) text = first.message;
+				} catch (e) {}
+			}
+			msg.style.background = "var(--px-red-bg)";
+			msg.style.borderColor = "var(--px-red-border)";
+			msg.style.color = "var(--px-red-text)";
+			msg.textContent = text;
+			msg.style.display = "flex";
+			confirmSubmit.disabled = false;
+			confirmSubmit.textContent = "Confirm & Register";
+		});
+	});
+
+	renderSelected();
+})();
+</script>
+{% endblock %}

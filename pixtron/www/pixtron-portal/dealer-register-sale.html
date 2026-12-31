@@ -1,0 +1,405 @@
+{% extends "templates/includes/pixtron_portal/base.html" %}
+{% from "templates/includes/pixtron_portal/macros.html" import status_badge %}
+
+{% block portal_content %}
+<div class="px-page-head">
+	<div>
+		<h1 class="px-page-title">Register New Sale</h1>
+		<p class="px-page-sub">Record a retail sale for an available television and optionally activate customer warranty</p>
+	</div>
+	<div class="px-page-actions">
+		<a href="/pixtron-portal/dealer-inventory" class="px-btn px-btn-secondary">Back to Inventory</a>
+	</div>
+</div>
+
+{% if not available_serials %}
+<section class="px-card">
+	<div class="px-empty">
+		<div class="px-empty-title">No available stock to sell</div>
+		<p>All televisions currently assigned to your dealer account have either been sold or returned.</p>
+		<a href="/pixtron-portal/dealer-inventory" class="px-btn px-btn-secondary px-btn-sm">View Inventory</a>
+	</div>
+</section>
+{% else %}
+
+<div class="px-stepper" role="list" aria-label="Registration steps">
+	<div class="px-step active" data-step="1" role="listitem"><span class="px-step-num">1</span><span>Select Product</span></div>
+	<div class="px-step" data-step="2" role="listitem"><span class="px-step-num">2</span><span>Customer Details</span></div>
+	<div class="px-step" data-step="3" role="listitem"><span class="px-step-num">3</span><span>Sales Details</span></div>
+	<div class="px-step" data-step="4" role="listitem"><span class="px-step-num">4</span><span>Review &amp; Confirm</span></div>
+</div>
+
+<section class="px-card" id="pxSaleWizardCard">
+	<!-- Step 1 -->
+	<div class="px-step-pane active" data-pane="1">
+		<div class="px-card-head">
+			<div>
+				<h2 class="px-card-title">Step 1: Select Available Product</h2>
+				<p class="px-card-desc">Search or scan a serial number assigned to your account</p>
+			</div>
+		</div>
+		<div class="px-toolbar" style="margin-bottom:14px;">
+			<div class="px-search-wrap" style="width:360px;">
+				<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+				<input id="pxSerialFilter" type="text" class="px-input" placeholder="Search or scan serial number..." autocomplete="off">
+			</div>
+			<span class="px-result-count" id="pxAvailCount">{{ available_serials | length }} available</span>
+		</div>
+
+		<div class="px-field" style="margin-bottom:18px;">
+			<label for="pxSerialSelect">Available Serial Number *</label>
+			<select id="pxSerialSelect" class="px-select" required>
+				<option value="">-- Choose a television serial number --</option>
+				{% for r in available_serials %}
+				<option value="{{ r.serial_no }}" {% if preselect_serial == r.serial_no %}selected{% endif %}>
+					{{ r.serial_no }} — {{ r.product_name }} ({{ r.item_code }})
+				</option>
+				{% endfor %}
+			</select>
+			<div id="errSerial" class="px-field-err">Please select an available serial number.</div>
+		</div>
+
+		<div id="pxSelectedPreview" style="display:none; border:1px solid var(--px-border); border-radius:var(--px-r-md); padding:16px; background:var(--px-bg); margin-bottom:20px;">
+			<div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
+				<img id="pxPrevImg" src="/assets/pixtron/images/pixtron-tv-dark.jpg" alt="Selected TV" style="width:112px; height:64px; object-fit:cover; border-radius:6px; border:1px solid var(--px-border);">
+				<div style="flex:1; min-width:200px;">
+					<div id="pxPrevModel" style="font-family:var(--px-font-heading); font-size:18px; font-weight:500;"></div>
+					<div id="pxPrevMeta" style="font-size:13px; color:var(--px-ink-muted); margin-top:2px; font-family:var(--px-mono);"></div>
+				</div>
+				<div>{{ status_badge("Available", "green") }}</div>
+			</div>
+		</div>
+
+		<div style="display:flex; justify-content:flex-end;">
+			<button type="button" class="px-btn px-btn-primary" data-next="2">Continue to Customer Details</button>
+		</div>
+	</div>
+
+	<!-- Step 2 -->
+	<div class="px-step-pane" data-pane="2">
+		<div class="px-card-head">
+			<div>
+				<h2 class="px-card-title">Step 2: Customer Details</h2>
+				<p class="px-card-desc">Enter the end customer's details for sale records and warranty ownership</p>
+			</div>
+		</div>
+		<div class="px-form-grid">
+			<div class="px-field">
+				<label for="pxCustName">Customer Name *</label>
+				<input id="pxCustName" type="text" class="px-input" placeholder="Full name" required>
+				<div id="errCustName" class="px-field-err">Customer name is required.</div>
+			</div>
+			<div class="px-field">
+				<label for="pxCustEmail">Customer Email *</label>
+				<input id="pxCustEmail" type="email" class="px-input" placeholder="customer@example.com" required>
+				<div id="errCustEmail" class="px-field-err">Please enter a valid email address.</div>
+			</div>
+			<div class="px-field">
+				<label for="pxCustMobile">Mobile Number *</label>
+				<input id="pxCustMobile" type="tel" class="px-input" placeholder="10-digit mobile number" required>
+				<div id="errCustMobile" class="px-field-err">Please enter a valid mobile number (at least 10 digits).</div>
+			</div>
+			<div class="px-field" style="grid-column:1 / -1;">
+				<label for="pxCustAddress">Address</label>
+				<textarea id="pxCustAddress" rows="3" class="px-input" placeholder="Installation / billing address (optional)"></textarea>
+			</div>
+		</div>
+		<div style="display:flex; justify-content:space-between; margin-top:22px;">
+			<button type="button" class="px-btn px-btn-secondary" data-prev="1">Back</button>
+			<button type="button" class="px-btn px-btn-primary" data-next="3">Continue to Sales Details</button>
+		</div>
+	</div>
+
+	<!-- Step 3 -->
+	<div class="px-step-pane" data-pane="3">
+		<div class="px-card-head">
+			<div>
+				<h2 class="px-card-title">Step 3: Sales Details</h2>
+				<p class="px-card-desc">Retail invoice details are stored privately for your dealer account only</p>
+			</div>
+		</div>
+		<div class="px-form-grid">
+			<div class="px-field">
+				<label for="pxPurchaseDate">Purchase Date *</label>
+				<input id="pxPurchaseDate" type="date" class="px-input" max="{{ today_date }}" value="{{ today_date }}" required>
+				<div id="errPurchaseDate" class="px-field-err">Enter a valid purchase date (not in the future or before receipt).</div>
+			</div>
+			<div class="px-field">
+				<label for="pxSellingPrice">Selling Price (&#8377;) *</label>
+				<input id="pxSellingPrice" type="number" step="0.01" min="1" class="px-input" placeholder="e.g. 34999" required>
+				<div id="errSellingPrice" class="px-field-err">Selling price must be greater than zero.</div>
+			</div>
+			<div class="px-field">
+				<label for="pxInvoiceNo">Invoice Number</label>
+				<input id="pxInvoiceNo" type="text" class="px-input" placeholder="Your retail invoice number">
+			</div>
+			<div class="px-field">
+				<label for="pxInvoiceFile">Invoice Attachment (PDF, PNG, JPG, WEBP · max 5 MB)</label>
+				<input id="pxInvoiceFile" type="file" class="px-input" style="padding:6px 10px;" accept=".pdf,.png,.jpg,.jpeg,.webp">
+				<div id="errInvoiceFile" class="px-field-err">File must be PDF/PNG/JPG/WEBP and 5 MB or smaller.</div>
+			</div>
+			<div class="px-field" style="grid-column:1 / -1;">
+				<label for="pxRemarks">Remarks</label>
+				<textarea id="pxRemarks" rows="2" class="px-input" placeholder="Optional sale notes"></textarea>
+			</div>
+		</div>
+		<div style="display:flex; justify-content:space-between; margin-top:22px;">
+			<button type="button" class="px-btn px-btn-secondary" data-prev="2">Back</button>
+			<button type="button" class="px-btn px-btn-primary" data-next="4">Review Sale</button>
+		</div>
+	</div>
+
+	<!-- Step 4 -->
+	<div class="px-step-pane" data-pane="4">
+		<div class="px-card-head">
+			<div>
+				<h2 class="px-card-title">Step 4: Review &amp; Confirm</h2>
+				<p class="px-card-desc">Verify details carefully before submitting this sale</p>
+			</div>
+		</div>
+		<div id="pxReviewGrid" class="px-kv-grid" style="background:var(--px-bg); border:1px solid var(--px-border); border-radius:var(--px-r-md); padding:18px; margin-bottom:18px;"></div>
+
+		<label style="display:flex; align-items:flex-start; gap:10px; padding:14px 16px; border:1px solid var(--px-border-strong); border-radius:var(--px-r-md); cursor:pointer; margin-bottom:18px;">
+			<input id="pxRegWarrantyNow" type="checkbox" style="margin-top:3px;">
+			<span>
+				<strong style="font-weight:500; color:var(--px-ink);">Register Warranty Now</strong>
+				<span style="display:block; font-size:12.5px; color:var(--px-ink-muted); margin-top:2px;">
+					Immediately create the end-customer warranty record using the purchase date above and link it to this sale.
+				</span>
+			</span>
+		</label>
+
+		<div id="pxSubmitError" class="px-alert-banner" style="display:none; background:var(--px-red-bg); border-color:var(--px-red-border); color:var(--px-red-text);"></div>
+
+		<div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+			<button type="button" class="px-btn px-btn-secondary" data-prev="3">Back to Edit</button>
+			<button id="pxSubmitSaleBtn" type="button" class="px-btn px-btn-primary">Register Sale</button>
+		</div>
+	</div>
+</section>
+
+<!-- Confirmation State -->
+<section class="px-card" id="pxSaleSuccess" style="display:none;">
+	<div class="px-empty" style="padding:28px 20px;">
+		<div class="px-badge px-badge-green" style="margin-bottom:12px;">Sale Registered</div>
+		<div class="px-empty-title" id="pxDoneTitle">Sale recorded successfully</div>
+		<p id="pxDoneDesc" style="max-width:480px;"></p>
+		<div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:18px;" id="pxDoneActions"></div>
+	</div>
+</section>
+
+<script id="pxAvailData" type="application/json">{{ available_serials | tojson }}</script>
+{% endif %}
+{% endblock %}
+
+{% block portal_scripts %}
+<script>
+(function () {
+	"use strict";
+	const dataEl = document.getElementById("pxAvailData");
+	if (!dataEl) return;
+	const serials = JSON.parse(dataEl.textContent || "[]");
+	const bySerial = {};
+	serials.forEach(function (r) { bySerial[r.serial_no] = r; });
+
+	const esc = PixtronPortal.escapeHtml;
+	const sel = document.getElementById("pxSerialSelect");
+	const filterInput = document.getElementById("pxSerialFilter");
+	const availCount = document.getElementById("pxAvailCount");
+	const preview = document.getElementById("pxSelectedPreview");
+	const prevImg = document.getElementById("pxPrevImg");
+	const prevModel = document.getElementById("pxPrevModel");
+	const prevMeta = document.getElementById("pxPrevMeta");
+
+	let uploadedFileName = "";
+	let uploadedFileData = "";
+
+	function showErr(id, show) {
+		const el = document.getElementById(id);
+		if (el) el.style.display = show ? "block" : "none";
+	}
+
+	function updatePreview() {
+		const r = bySerial[sel.value];
+		if (!r) {
+			preview.style.display = "none";
+			return;
+		}
+		prevImg.src = r.image || "/assets/pixtron/images/pixtron-tv-dark.jpg";
+		prevModel.textContent = r.product_name || r.item_code;
+		prevMeta.textContent = r.serial_no + " · " + r.item_code + " · DN " + (r.delivery_note || "—") + " · Received " + (r.received_date || "—");
+		const pd = document.getElementById("pxPurchaseDate");
+		if (pd && r.received_date) pd.min = r.received_date;
+		preview.style.display = "block";
+	}
+
+	sel.addEventListener("change", function () {
+		showErr("errSerial", false);
+		updatePreview();
+	});
+
+	filterInput.addEventListener("input", function () {
+		const q = filterInput.value.trim().toLowerCase();
+		let shown = 0;
+		Array.from(sel.options).forEach(function (opt, idx) {
+			if (idx === 0) return;
+			const match = !q || opt.textContent.toLowerCase().indexOf(q) !== -1;
+			opt.hidden = !match;
+			if (match) shown += 1;
+		});
+		availCount.textContent = shown + " available";
+		// Auto-select exact barcode/serial scan match
+		if (q && bySerial[filterInput.value.trim()]) {
+			sel.value = filterInput.value.trim();
+			updatePreview();
+		}
+	});
+
+	const fileInput = document.getElementById("pxInvoiceFile");
+	fileInput.addEventListener("change", function () {
+		uploadedFileName = "";
+		uploadedFileData = "";
+		showErr("errInvoiceFile", false);
+		const file = fileInput.files && fileInput.files[0];
+		if (!file) return;
+		const allowed = /\.(pdf|png|jpg|jpeg|webp)$/i;
+		if (!allowed.test(file.name) || file.size > 5 * 1024 * 1024) {
+			showErr("errInvoiceFile", true);
+			fileInput.value = "";
+			return;
+		}
+		const reader = new FileReader();
+		reader.onload = function (ev) {
+			uploadedFileName = file.name;
+			uploadedFileData = ev.target.result;
+		};
+		reader.readAsDataURL(file);
+	});
+
+	function goStep(n) {
+		document.querySelectorAll(".px-step-pane").forEach(function (p) {
+			p.classList.toggle("active", Number(p.getAttribute("data-pane")) === n);
+		});
+		document.querySelectorAll(".px-step").forEach(function (s) {
+			const sn = Number(s.getAttribute("data-step"));
+			s.classList.toggle("active", sn === n);
+			s.classList.toggle("done", sn < n);
+		});
+		if (n === 4) renderReview();
+		window.scrollTo({ top: 0, behavior: "smooth" });
+	}
+
+	function validateStep(current) {
+		if (current === 1) {
+			const ok = Boolean(sel.value && bySerial[sel.value]);
+			showErr("errSerial", !ok);
+			return ok;
+		}
+		if (current === 2) {
+			const name = document.getElementById("pxCustName").value.trim();
+			const email = document.getElementById("pxCustEmail").value.trim();
+			const mobile = document.getElementById("pxCustMobile").value.replace(/\D/g, "");
+			const okName = name.length > 0;
+			const okEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+			const okMobile = mobile.length >= 10;
+			showErr("errCustName", !okName);
+			showErr("errCustEmail", !okEmail);
+			showErr("errCustMobile", !okMobile);
+			return okName && okEmail && okMobile;
+		}
+		if (current === 3) {
+			const r = bySerial[sel.value] || {};
+			const pdate = document.getElementById("pxPurchaseDate").value;
+			const price = Number(document.getElementById("pxSellingPrice").value);
+			const todayStr = "{{ today_date }}";
+			const okDate = Boolean(pdate && pdate <= todayStr && (!r.received_date || pdate >= r.received_date));
+			const okPrice = Number.isFinite(price) && price > 0;
+			showErr("errPurchaseDate", !okDate);
+			showErr("errSellingPrice", !okPrice);
+			return okDate && okPrice;
+		}
+		return true;
+	}
+
+	function renderReview() {
+		const r = bySerial[sel.value] || {};
+		const grid = document.getElementById("pxReviewGrid");
+		grid.innerHTML =
+			'<div><div class="px-mini-label">Product</div><div class="px-mini-val">' + esc(r.product_name || r.item_code) + '</div></div>'
+			+ '<div><div class="px-mini-label">Serial Number</div><div class="px-mini-val" style="font-family:var(--px-mono);">' + esc(sel.value) + '</div></div>'
+			+ '<div><div class="px-mini-label">Customer</div><div class="px-mini-val">' + esc(document.getElementById("pxCustName").value.trim()) + '</div></div>'
+			+ '<div><div class="px-mini-label">Email</div><div class="px-mini-val">' + esc(document.getElementById("pxCustEmail").value.trim()) + '</div></div>'
+			+ '<div><div class="px-mini-label">Mobile</div><div class="px-mini-val">' + esc(document.getElementById("pxCustMobile").value.trim()) + '</div></div>'
+			+ '<div><div class="px-mini-label">Purchase Date</div><div class="px-mini-val">' + esc(document.getElementById("pxPurchaseDate").value) + '</div></div>'
+			+ '<div><div class="px-mini-label">Selling Price</div><div class="px-mini-val">₹' + Number(document.getElementById("pxSellingPrice").value).toLocaleString("en-IN") + '</div></div>'
+			+ '<div><div class="px-mini-label">Invoice Number</div><div class="px-mini-val">' + esc(document.getElementById("pxInvoiceNo").value.trim() || "—") + '</div></div>'
+			+ '<div><div class="px-mini-label">Attachment</div><div class="px-mini-val">' + esc(uploadedFileName || "None") + '</div></div>';
+	}
+
+	document.querySelectorAll("[data-next]").forEach(function (btn) {
+		btn.addEventListener("click", function () {
+			const target = Number(btn.getAttribute("data-next"));
+			if (validateStep(target - 1)) goStep(target);
+		});
+	});
+	document.querySelectorAll("[data-prev]").forEach(function (btn) {
+		btn.addEventListener("click", function () {
+			goStep(Number(btn.getAttribute("data-prev")));
+		});
+	});
+
+	const submitBtn = document.getElementById("pxSubmitSaleBtn");
+	const submitErr = document.getElementById("pxSubmitError");
+	submitBtn.addEventListener("click", function () {
+		submitErr.style.display = "none";
+		submitBtn.disabled = true;
+		submitBtn.textContent = "Submitting...";
+
+		PixtronPortal.call("pixtron.portal.api.register_dealer_sale", {
+			serial_no: sel.value,
+			customer_name: document.getElementById("pxCustName").value.trim(),
+			customer_email: document.getElementById("pxCustEmail").value.trim(),
+			mobile_number: document.getElementById("pxCustMobile").value.trim(),
+			address: document.getElementById("pxCustAddress").value.trim(),
+			purchase_date: document.getElementById("pxPurchaseDate").value,
+			selling_price: Number(document.getElementById("pxSellingPrice").value),
+			invoice_number: document.getElementById("pxInvoiceNo").value.trim(),
+			remarks: document.getElementById("pxRemarks").value.trim(),
+			invoice_file_name: uploadedFileName,
+			invoice_file_data: uploadedFileData,
+			register_warranty_now: document.getElementById("pxRegWarrantyNow").checked ? 1 : 0,
+		}).then(function (res) {
+			document.getElementById("pxSaleWizardCard").style.display = "none";
+			document.querySelector(".px-stepper").style.display = "none";
+			const done = document.getElementById("pxSaleSuccess");
+			done.style.display = "block";
+			document.getElementById("pxDoneTitle").textContent = "Sale " + res.sale_id + " Registered";
+			document.getElementById("pxDoneDesc").textContent =
+				res.product_name + " (" + res.serial_no + ") marked as Sold to " + res.customer_name + ". "
+				+ (res.warranty_reg_id ? "Warranty registered: " + res.warranty_reg_id + " (" + res.warranty_status + ")." : "Warranty status: Registration Pending.");
+			let acts = '<a href="/pixtron-portal/dealer-sales-history" class="px-btn px-btn-secondary">View Sales History</a>';
+			if (!res.warranty_reg_id) {
+				acts = '<a href="/pixtron-portal/dealer-warranty?serial_no=' + encodeURIComponent(res.serial_no) + '" class="px-btn px-btn-primary">Register Warranty</a>' + acts;
+			}
+			acts += '<a href="/pixtron-portal/dealer-register-sale" class="px-btn px-btn-ghost">Register Another Sale</a>';
+			document.getElementById("pxDoneActions").innerHTML = acts;
+		}).catch(function (err) {
+			let msg = "Unable to register this sale. Please verify your entries and try again.";
+			if (err && err.responseJSON && err.responseJSON._server_messages) {
+				try {
+					const parsed = JSON.parse(err.responseJSON._server_messages);
+					const first = JSON.parse(parsed[0]);
+					if (first && first.message) msg = first.message;
+				} catch (e) {}
+			}
+			submitErr.textContent = msg;
+			submitErr.style.display = "flex";
+			submitBtn.disabled = false;
+			submitBtn.textContent = "Register Sale";
+		});
+	});
+
+	updatePreview();
+})();
+</script>
+{% endblock %}

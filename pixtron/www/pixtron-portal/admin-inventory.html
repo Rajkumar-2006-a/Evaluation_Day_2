@@ -1,0 +1,130 @@
+{% extends "templates/includes/pixtron_admin/base.html" %}
+
+{% block admin_content %}
+{% set s = inv.summary %}
+{% set f = inv.filters %}
+<div class="pa-head">
+	<div>
+		<h1 class="pa-title">Inventory Management</h1>
+		<p class="pa-sub">Company-owned warehouse stock clearly separated from dealer-delivered serials</p>
+	</div>
+	<div class="pa-actions">
+		<a href="/api/method/pixtron.portal.admin.api.download_admin_inventory_csv?search={{ f.search | urlencode }}&amp;warehouse={{ f.warehouse | urlencode }}&amp;item_group={{ f.item_group | urlencode }}" class="pa-btn pa-btn-secondary">Export CSV</a>
+		<a href="/app/query-report/Stock%20Balance" class="pa-btn pa-btn-secondary">Stock Balance Report</a>
+	</div>
+</div>
+
+<section class="pa-kpi-grid-6">
+	<div class="pa-kpi"><div class="pa-kpi-label">Finished Goods</div><div class="pa-kpi-val">{{ s.fg_qty }}</div><div class="pa-kpi-hint">Company warehouses</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Raw Materials</div><div class="pa-kpi-val">{{ s.rm_qty }}</div><div class="pa-kpi-hint">Components &amp; SKD</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Spares / Consumable</div><div class="pa-kpi-val">{{ s.spare_qty }}</div><div class="pa-kpi-hint">Sub-assemblies</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Stock Valuation</div><div class="pa-kpi-val">&#8377;{{ "{:,.0f}".format(s.total_valuation) }}</div><div class="pa-kpi-hint">All company bins</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Low / Out of Stock</div><div class="pa-kpi-val">{{ s.low_stock_count }} / {{ s.out_of_stock_count }}</div><div class="pa-kpi-hint warn">Reorder review</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Dealer-Delivered SNs</div><div class="pa-kpi-val">{{ s.dealer_delivered_count }}</div><div class="pa-kpi-hint">Not company stock</div></div>
+</section>
+
+<form method="get" action="/pixtron-portal/admin-inventory" class="pa-toolbar">
+	<input type="text" name="search" value="{{ f.search }}" class="pa-input" placeholder="Search item code / name..." style="width:240px;">
+	<select name="warehouse" class="pa-select">
+		<option value="">All warehouses</option>
+		{% for w in inv.filter_options.warehouses %}
+		<option value="{{ w.name }}" {% if f.warehouse == w.name %}selected{% endif %}>{{ w.warehouse_name or w.name }}</option>
+		{% endfor %}
+	</select>
+	<select name="item_group" class="pa-select">
+		<option value="">All item groups</option>
+		{% for g in inv.filter_options.item_groups %}
+		<option value="{{ g }}" {% if f.item_group == g %}selected{% endif %}>{{ g }}</option>
+		{% endfor %}
+	</select>
+	<button type="submit" class="pa-btn pa-btn-primary pa-btn-sm">Apply</button>
+	<a href="/pixtron-portal/admin-inventory" class="pa-btn pa-btn-ghost pa-btn-sm">Reset</a>
+</form>
+
+<section class="pa-card pa-card-flush" style="margin-bottom:16px;">
+	<div class="pa-card-head" style="padding:16px 20px 0;"><h2 class="pa-card-title">Company Warehouse Stock (Bins)</h2></div>
+	<div class="pa-table-wrap" style="margin-top:10px;">
+		<table class="pa-table">
+			<thead><tr><th>Item</th><th>Group</th><th>Warehouse</th><th>Actual</th><th>Reserved</th><th>Projected</th><th>Rate</th><th>Value</th></tr></thead>
+			<tbody>
+				{% for b in inv.bins %}
+				<tr>
+					<td><strong>{{ b.item_name }}</strong><br><span class="pa-mono" style="color:var(--pa-muted);">{{ b.item_code }}</span></td>
+					<td>{{ b.item_group }}</td>
+					<td>{{ b.warehouse }}</td>
+					<td class="pa-mono">{{ "{:g}".format(b.actual_qty) }}</td>
+					<td class="pa-mono">{{ "{:g}".format(b.reserved_qty) }}</td>
+					<td class="pa-mono">{{ "{:g}".format(b.projected_qty) }}</td>
+					<td class="pa-mono">&#8377;{{ "{:,.0f}".format(b.valuation_rate) }}</td>
+					<td class="pa-mono">&#8377;{{ "{:,.0f}".format(b.stock_value) }}</td>
+				</tr>
+				{% else %}<tr><td colspan="8" class="pa-empty">No matching warehouse stock.</td></tr>{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</section>
+
+<div class="pa-grid-2">
+	<section class="pa-card pa-card-flush">
+		<div class="pa-card-head" style="padding:16px 20px 0;">
+			<div><h2 class="pa-card-title">Company-Owned Active Serials</h2><p class="pa-card-desc">{{ s.company_active_serials }} in factory warehouses</p></div>
+		</div>
+		<div class="pa-table-wrap" style="margin-top:10px;">
+			<table class="pa-table">
+				<thead><tr><th>Serial</th><th>Model</th><th>Warehouse</th><th>Age</th></tr></thead>
+				<tbody>
+					{% for sn in inv.company_serials[:15] %}
+					<tr>
+						<td><a href="/pixtron-portal/admin-traceability?serial_no={{ sn.name | urlencode }}" class="pa-mono">{{ sn.name }}</a></td>
+						<td>{{ sn.item_name or sn.item_code }}</td>
+						<td>{{ sn.warehouse or "—" }}</td>
+						<td class="pa-mono">{{ sn.age_days ~ 'd' if sn.age_days is not none else '—' }}</td>
+					</tr>
+					{% else %}<tr><td colspan="4" class="pa-empty">No active factory serials.</td></tr>{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</section>
+
+	<section class="pa-card pa-card-flush">
+		<div class="pa-card-head" style="padding:16px 20px 0;">
+			<div><h2 class="pa-card-title">Delivered to Dealers (Outside Warehouse)</h2><p class="pa-card-desc">Tracked separately from company inventory</p></div>
+		</div>
+		<div class="pa-table-wrap" style="margin-top:10px;">
+			<table class="pa-table">
+				<thead><tr><th>Serial</th><th>Model</th><th>Dealer</th><th>Status</th></tr></thead>
+				<tbody>
+					{% for sn in inv.dealer_delivered_serials[:15] %}
+					<tr>
+						<td><a href="/pixtron-portal/admin-traceability?serial_no={{ sn.name | urlencode }}" class="pa-mono">{{ sn.name }}</a></td>
+						<td>{{ sn.item_name or sn.item_code }}</td>
+						<td>{{ sn.customer }}</td>
+						<td><span class="pa-badge pa-badge-blue">{{ sn.status }}</span></td>
+					</tr>
+					{% else %}<tr><td colspan="4" class="pa-empty">No dealer-delivered serials.</td></tr>{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</section>
+</div>
+
+<section class="pa-card pa-card-flush">
+	<div class="pa-card-head" style="padding:16px 20px 0;"><h2 class="pa-card-title">Recent Stock Movements</h2></div>
+	<div class="pa-table-wrap" style="margin-top:10px;">
+		<table class="pa-table">
+			<thead><tr><th>Date</th><th>Item</th><th>Warehouse</th><th>Voucher</th><th>Qty Change</th></tr></thead>
+			<tbody>
+				{% for m in inv.movements[:15] %}
+				<tr>
+					<td>{{ m.posting_date }}</td>
+					<td class="pa-mono">{{ m.item_code }}</td>
+					<td>{{ m.warehouse }}</td>
+					<td>{{ m.voucher_type }} · <span class="pa-mono">{{ m.voucher_no }}</span></td>
+					<td><span class="pa-badge pa-badge-{{ 'green' if m.actual_qty > 0 else 'orange' }}">{{ "{:+g}".format(m.actual_qty) }}</span></td>
+				</tr>
+				{% else %}<tr><td colspan="5" class="pa-empty">No movements logged.</td></tr>{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</section>
+{% endblock %}

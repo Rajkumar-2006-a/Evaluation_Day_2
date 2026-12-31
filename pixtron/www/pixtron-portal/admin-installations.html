@@ -1,0 +1,147 @@
+{% extends "templates/includes/pixtron_admin/base.html" %}
+
+{% block admin_content %}
+{% set s = inst.summary %}
+{% set f = inst.filters %}
+<div class="pa-head">
+	<div>
+		<h1 class="pa-title">Installation Management</h1>
+		<p class="pa-sub">Approve, assign installation teams, schedule visits, and track customer feedback</p>
+	</div>
+	<div class="pa-actions"><a href="/app/installation-request" class="pa-btn pa-btn-secondary">Open in Desk</a></div>
+</div>
+
+<section class="pa-kpi-grid-6">
+	<div class="pa-kpi"><div class="pa-kpi-label">Total</div><div class="pa-kpi-val">{{ s.total }}</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Pending</div><div class="pa-kpi-val">{{ s.pending }}</div><div class="pa-kpi-hint warn">Awaiting review</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Approved</div><div class="pa-kpi-val">{{ s.approved }}</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Scheduled</div><div class="pa-kpi-val">{{ s.scheduled }}</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Completed</div><div class="pa-kpi-val">{{ s.completed }}</div><div class="pa-kpi-hint good">Verified</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Overdue</div><div class="pa-kpi-val">{{ s.overdue }}</div><div class="pa-kpi-hint {% if s.overdue > 0 %}bad{% endif %}">Past target date</div></div>
+</section>
+
+<form method="get" action="/pixtron-portal/admin-installations" class="pa-toolbar">
+	<input type="text" name="search" value="{{ f.search }}" class="pa-input" placeholder="Search ID, customer, serial..." style="width:240px;">
+	<select name="status" class="pa-select">
+		<option value="">All statuses</option>
+		{% for st in ["Pending", "Approved", "Scheduled", "Completed", "Rejected"] %}
+		<option value="{{ st }}" {% if f.status == st %}selected{% endif %}>{{ st }}</option>
+		{% endfor %}
+	</select>
+	<button type="submit" class="pa-btn pa-btn-primary pa-btn-sm">Apply</button>
+	<button id="paToggleCal" type="button" class="pa-btn pa-btn-secondary pa-btn-sm" style="margin-left:auto;">Toggle Schedule View</button>
+</form>
+
+<!-- List View -->
+<section id="paInstList" class="pa-card pa-card-flush" style="margin-bottom:16px;">
+	<div class="pa-table-wrap">
+		<table class="pa-table">
+			<thead><tr><th>Request</th><th>Customer</th><th>Product / Serial</th><th>Preferred / Scheduled</th><th>Technician</th><th>Status</th><th>Feedback</th><th style="text-align:right;">Manage</th></tr></thead>
+			<tbody>
+				{% for r in inst.requests %}
+				<tr>
+					<td><a href="/app/installation-request/{{ r.name | urlencode }}" class="pa-mono">{{ r.name }}</a></td>
+					<td><strong>{{ r.customer_name }}</strong><br><small style="color:var(--pa-muted);">{{ r.mobile_number or r.email }}</small></td>
+					<td>{{ r.product }}<br><span class="pa-mono" style="color:var(--pa-muted);">{{ r.serial_no }}</span></td>
+					<td class="pa-mono">{{ r.installation_date or r.preferred_date or "—" }}{% if r.is_overdue %} <span class="pa-badge pa-badge-red">Overdue</span>{% endif %}</td>
+					<td>{{ r.technician_name or "Unassigned" }}<br><small style="color:var(--pa-muted);">{{ r.technician_mobile or "" }}</small></td>
+					<td><span class="pa-badge pa-badge-{{ 'green' if r.status == 'Completed' else ('red' if r.status == 'Rejected' else ('blue' if r.status == 'Scheduled' else 'orange')) }}">{{ r.status }}</span></td>
+					<td>{% if r.rating %}{{ r.rating }}/5 · {{ r.remark or "" }}{% else %}—{% endif %}</td>
+					<td style="text-align:right;">
+						<button type="button" class="pa-btn pa-btn-secondary pa-btn-sm"
+							data-inst-edit="{{ r.name }}"
+							data-status="{{ r.status }}"
+							data-tech="{{ r.assigned_technician_id or '' }}"
+							data-date="{{ r.installation_date or r.preferred_date or '' }}">Update</button>
+					</td>
+				</tr>
+				{% else %}<tr><td colspan="8" class="pa-empty">No installation requests found.</td></tr>{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</section>
+
+<!-- Schedule / Calendar View -->
+<section id="paInstCal" class="pa-card" style="display:none;">
+	<h2 class="pa-card-title" style="margin-bottom:12px;">Installation Schedule (Chronological Calendar)</h2>
+	{% if inst.calendar_events %}
+	<ul class="pa-tl">
+		{% for ev in inst.calendar_events %}
+		<li>
+			<span class="pa-tl-dot {{ 'green' if ev.status == 'Completed' else ('red' if ev.is_overdue else 'orange') }}"></span>
+			<div style="display:flex; justify-content:space-between; gap:8px;">
+				<strong>{{ ev.installation_date or ev.preferred_date }} — {{ ev.customer_name }} ({{ ev.name }})</strong>
+				<span class="pa-badge pa-badge-{{ 'green' if ev.status == 'Completed' else 'blue' }}">{{ ev.status }}</span>
+			</div>
+			<div style="font-size:12.5px; color:var(--pa-muted);">{{ ev.product }} · {{ ev.serial_no }} · Tech: {{ ev.technician_name or "Unassigned" }}</div>
+		</li>
+		{% endfor %}
+	</ul>
+	{% else %}<div class="pa-empty">No scheduled installations.</div>{% endif %}
+</section>
+
+<!-- Update Modal -->
+<div id="paInstModal" class="pa-modal-bg" role="dialog" aria-modal="true">
+	<div class="pa-modal" style="max-width:460px;">
+		<div class="pa-card-head"><h2 id="paInstModalTitle" class="pa-card-title">Update Installation</h2><button type="button" class="pa-btn pa-btn-ghost pa-btn-sm" onclick="document.getElementById('paInstModal').classList.remove('open')">Close</button></div>
+		<div style="display:flex; flex-direction:column; gap:12px;">
+			<input type="hidden" id="paInstReqId">
+			<label>Status
+				<select id="paInstStatus" class="pa-select" style="width:100%; margin-top:4px;">
+					{% for st in ["Pending", "Approved", "Scheduled", "Completed", "Rejected"] %}
+					<option value="{{ st }}">{{ st }}</option>
+					{% endfor %}
+				</select>
+			</label>
+			<label>Assign Technician
+				<select id="paInstTech" class="pa-select" style="width:100%; margin-top:4px;">
+					<option value="">-- Unassigned --</option>
+					{% for tm in inst.teams %}
+					<option value="{{ tm.name }}">{{ tm.technician_name }} ({{ tm.mobile_number }})</option>
+					{% endfor %}
+				</select>
+			</label>
+			<label>Scheduled Date
+				<input id="paInstDate" type="date" class="pa-input" style="width:100%; margin-top:4px;">
+			</label>
+			<button id="paInstSaveBtn" type="button" class="pa-btn pa-btn-primary">Save Changes</button>
+		</div>
+	</div>
+</div>
+{% endblock %}
+
+{% block admin_scripts %}
+<script>
+(function () {
+	const cal = document.getElementById("paInstCal");
+	const list = document.getElementById("paInstList");
+	document.getElementById("paToggleCal").addEventListener("click", function () {
+		const showCal = cal.style.display === "none";
+		cal.style.display = showCal ? "block" : "none";
+		list.style.display = showCal ? "none" : "block";
+	});
+	document.addEventListener("click", function (e) {
+		const btn = e.target.closest("[data-inst-edit]");
+		if (!btn) return;
+		const id = btn.getAttribute("data-inst-edit");
+		document.getElementById("paInstReqId").value = id;
+		document.getElementById("paInstModalTitle").textContent = "Update " + id;
+		document.getElementById("paInstStatus").value = btn.getAttribute("data-status") || "Pending";
+		document.getElementById("paInstTech").value = btn.getAttribute("data-tech") || "";
+		document.getElementById("paInstDate").value = btn.getAttribute("data-date") || "";
+		document.getElementById("paInstModal").classList.add("open");
+	});
+	document.getElementById("paInstSaveBtn").addEventListener("click", function () {
+		PixtronAdmin.call("pixtron.portal.admin.api.update_admin_installation", {
+			request_id: document.getElementById("paInstReqId").value,
+			status: document.getElementById("paInstStatus").value,
+			assigned_technician: document.getElementById("paInstTech").value,
+			installation_date: document.getElementById("paInstDate").value,
+		}).then(function () {
+			PixtronAdmin.toast("Installation updated");
+			setTimeout(function () { location.reload(); }, 500);
+		}).catch(function () { PixtronAdmin.toast("Update failed"); });
+	});
+})();
+</script>
+{% endblock %}

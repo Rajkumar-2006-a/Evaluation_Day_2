@@ -1,0 +1,89 @@
+{% extends "templates/includes/pixtron_admin/base.html" %}
+
+{% block admin_content %}
+<div class="pa-head">
+	<div>
+		<h1 class="pa-title">Serial Number &amp; Product Traceability</h1>
+		<p class="pa-sub">Search or scan a serial number to trace its verified lifecycle records</p>
+	</div>
+</div>
+
+<form method="get" action="/pixtron-portal/admin-traceability" class="pa-toolbar">
+	<input type="text" name="serial_no" value="{{ t.serial_no }}" class="pa-input" placeholder="Enter or scan serial number (e.g. VisonX 43-00001)..." style="width:360px;" autofocus>
+	<button type="submit" class="pa-btn pa-btn-primary">Trace Lifecycle</button>
+</form>
+
+{% if t.serial_no and not t.found %}
+<div class="pa-alert">No Serial No record found for <strong>{{ t.serial_no }}</strong>.</div>
+{% endif %}
+
+{% if t.found %}
+{% set sn = t.serial %}
+<div class="pa-grid-2">
+	<section class="pa-card">
+		<div class="pa-card-head">
+			<div>
+				<h2 class="pa-card-title">{{ sn.item_name or sn.item_code }}</h2>
+				<p class="pa-card-desc pa-mono">{{ sn.name }}</p>
+			</div>
+			<span class="pa-badge pa-badge-{{ 'green' if t.warranty_status == 'Active' else ('red' if t.warranty_status == 'Expired' else 'grey') }}">Warranty: {{ t.warranty_status }}</span>
+		</div>
+		<div class="pa-kv">
+			<div><div class="pa-kv-k">Product Status</div><div class="pa-kv-v">{{ sn.status }}</div></div>
+			<div><div class="pa-kv-k">Warehouse</div><div class="pa-kv-v">{{ sn.warehouse or "—" }}</div></div>
+			<div><div class="pa-kv-k">Dealer / Customer</div><div class="pa-kv-v">{{ sn.customer or "Factory Stock" }}</div></div>
+			<div><div class="pa-kv-k">Customer Email</div><div class="pa-kv-v">{{ sn.custom_customer_email or "—" }}</div></div>
+			<div><div class="pa-kv-k">Warranty Expiry</div><div class="pa-kv-v">{{ sn.warranty_expiry_date or "—" }}</div></div>
+			<div><div class="pa-kv-k">Work Order</div><div class="pa-kv-v pa-mono">{{ t.mfg_info.work_order or "—" }}</div></div>
+			<div><div class="pa-kv-k">BOM</div><div class="pa-kv-v pa-mono">{{ t.mfg_info.bom_no or "—" }}</div></div>
+			<div><div class="pa-kv-k">Mfg Stock Entry</div><div class="pa-kv-v pa-mono">{{ t.mfg_info.stock_entry or "—" }}</div></div>
+		</div>
+		<div class="pa-alert" style="margin-top:16px; margin-bottom:0;">
+			<strong>Component Serial Traceability:</strong> {{ t.mfg_info.component_mapping }}
+		</div>
+	</section>
+
+	<section class="pa-card">
+		<h2 class="pa-card-title" style="margin-bottom:14px;">Verified Lifecycle Timeline</h2>
+		{% if t.timeline %}
+		<ul class="pa-tl">
+			{% for ev in t.timeline %}
+			<li>
+				<span class="pa-tl-dot {{ ev.color }}"></span>
+				<div style="display:flex; justify-content:space-between; gap:8px;">
+					<strong>{{ ev.stage }}</strong>
+					<span class="pa-mono" style="color:var(--pa-muted); font-size:11.5px;">{{ ev.date or "—" }}</span>
+				</div>
+				<div style="font-size:12.5px; color:var(--pa-muted); margin-top:2px;">
+					{{ ev.detail }} · <a href="{{ ev.href }}" class="pa-mono" style="color:var(--pa-accent);">{{ ev.ref }}</a>
+				</div>
+			</li>
+			{% endfor %}
+		</ul>
+		{% else %}
+		<div class="pa-empty">No linked transactions found for this serial number.</div>
+		{% endif %}
+	</section>
+</div>
+{% endif %}
+
+<section class="pa-card pa-card-flush">
+	<div class="pa-card-head" style="padding:16px 20px 0;"><h2 class="pa-card-title">Quick Select Finished Product Serials</h2></div>
+	<div class="pa-table-wrap" style="margin-top:10px;">
+		<table class="pa-table">
+			<thead><tr><th>Serial Number</th><th>Model</th><th>Status</th><th>Holder</th><th>Action</th></tr></thead>
+			<tbody>
+				{% for r in t.recent_serials %}
+				<tr>
+					<td class="pa-mono">{{ r.name }}</td>
+					<td>{{ r.item_code }}</td>
+					<td><span class="pa-badge pa-badge-{{ 'blue' if r.status == 'Delivered' else 'green' }}">{{ r.status }}</span></td>
+					<td>{{ r.customer or "Company Warehouse" }}</td>
+					<td><a href="/pixtron-portal/admin-traceability?serial_no={{ r.name | urlencode }}" class="pa-btn pa-btn-secondary pa-btn-sm">Trace</a></td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</section>
+{% endblock %}

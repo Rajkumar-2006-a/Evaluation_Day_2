@@ -1,0 +1,267 @@
+{% extends "templates/includes/pixtron_portal/base.html" %}
+{% from "templates/includes/pixtron_portal/macros.html" import status_badge %}
+
+{% block portal_content %}
+<section class="px-page-head">
+	<div>
+		<h1 class="px-page-h1">Service Requests</h1>
+		<p class="px-page-sub">Report an issue with your Pixtron television or track the status of previous requests.</p>
+	</div>
+	<a href="/pixtron-portal/my-products" class="px-btn px-btn-secondary">My Products</a>
+</section>
+
+{% if products %}
+<div class="px-dash-grid">
+	<!-- Left: Raise a Service Request Form -->
+	<div class="px-dash-col">
+		<section class="px-card">
+			<div class="px-card-head">
+				<div>
+					<h2 class="px-card-title">Raise a service request</h2>
+					<p class="px-card-desc">Our support team will review your issue and follow up.</p>
+				</div>
+				<span id="pxSrWarrantyBadge" class="px-badge px-badge-grey">—</span>
+			</div>
+
+			<div id="pxSrFeedback" style="display: none; margin-bottom: 16px;"></div>
+
+			<form id="pxServiceForm" novalidate style="display: flex; flex-direction: column; gap: 16px;">
+				<div>
+					<label for="pxSrSerial" style="display: block; font-size: 13px; font-weight: 600; color: var(--px-ink); margin-bottom: 6px;">Select TV</label>
+					<select id="pxSrSerial" name="serial_no" class="px-select" style="width: 100%;" required>
+						{% for p in products %}
+						<option value="{{ p.serial_no }}"
+							data-warranty-status="{{ p.warranty_status }}"
+							data-warranty-color="{{ p.warranty_color }}"
+							data-expiry="{{ p.warranty_expiry_date or '' }}"
+							{% if p.serial_no == selected_serial %}selected{% endif %}>
+							{{ p.product_name }} — {{ p.serial_no }}
+						</option>
+						{% endfor %}
+					</select>
+					<div id="pxSrWarrantyHint" style="font-size: 12.5px; color: var(--px-ink-muted); margin-top: 6px;"></div>
+				</div>
+
+				<div>
+					<label for="pxSrDesc" style="display: block; font-size: 13px; font-weight: 600; color: var(--px-ink); margin-bottom: 6px;">Describe the issue</label>
+					<textarea id="pxSrDesc" name="description" class="px-input" rows="4" style="width: 100%; height: auto; padding: 10px 12px; resize: vertical;" placeholder="Example: Display flickers when turning on, no sound from HDMI port, remote not responding..." required></textarea>
+					<div id="pxSrDescError" role="alert" style="display: none; font-size: 12.5px; color: var(--px-red); margin-top: 6px;"></div>
+				</div>
+
+				<div class="px-two-col" style="margin-top: 0; gap: 14px;">
+					<div>
+						<label for="pxSrMobile" style="display: block; font-size: 13px; font-weight: 600; color: var(--px-ink); margin-bottom: 6px;">Contact mobile (optional)</label>
+						<input id="pxSrMobile" name="contact_mobile" type="tel" class="px-input" style="width: 100%;" placeholder="+91 98765 43210">
+					</div>
+					<div>
+						<label for="pxSrImage" style="display: block; font-size: 13px; font-weight: 600; color: var(--px-ink); margin-bottom: 6px;">Photo of issue (optional)</label>
+						<input id="pxSrImage" type="file" accept="image/png,image/jpeg,image/webp" class="px-input" style="width: 100%; padding: 6px 10px; font-size: 12.5px;">
+						<div style="font-size: 12px; color: var(--px-ink-muted); margin-top: 4px;">PNG, JPG or WEBP, up to 5 MB.</div>
+					</div>
+				</div>
+
+				<div>
+					<label for="pxSrAddress" style="display: block; font-size: 13px; font-weight: 600; color: var(--px-ink); margin-bottom: 6px;">Service address (optional)</label>
+					<textarea id="pxSrAddress" name="service_address" class="px-input" rows="2" style="width: 100%; height: auto; padding: 10px 12px; resize: vertical;" placeholder="Address where technician should visit">{{ default_address | e }}</textarea>
+				</div>
+
+				<div style="display: flex; align-items: center; gap: 12px; padding-top: 4px;">
+					<button id="pxSrSubmit" type="submit" class="px-btn px-btn-primary">Submit Service Request</button>
+				</div>
+			</form>
+		</section>
+	</div>
+
+	<!-- Right: Previous Service Requests -->
+	<div class="px-dash-col">
+		<section class="px-card">
+			<div class="px-card-head">
+				<div>
+					<h2 class="px-card-title">Previous requests</h2>
+					<p class="px-card-desc">Track open and resolved claims</p>
+				</div>
+				<span id="pxSrCount" style="font-size: 12.5px; color: var(--px-ink-muted);">{{ requests | length }} total</span>
+			</div>
+
+			<div id="pxSrList">
+				{% if requests %}
+				<ol class="px-timeline-list">
+					{% for r in requests %}
+					{% set st = (r.status or "") | lower %}
+					{% set dot = "green" if st == "closed" else ("orange" if st == "work in progress" else ("red" if st == "cancelled" else "blue")) %}
+					<li class="px-timeline-row">
+						<span class="px-tl-dot {{ dot }}" aria-hidden="true"></span>
+						<div class="px-tl-top">
+							<span class="px-tl-title">{{ r.product_name }}</span>
+							<span class="px-tl-date">{{ r.complaint_date or (r.created_on or "")[:10] }}</span>
+						</div>
+						<div style="font-size: 13.5px; color: var(--px-ink-secondary); margin-top: 4px;">{{ r.complaint_summary or "Service request submitted" }}</div>
+						<div class="px-tl-meta">
+							{{ status_badge(r.status) }}
+							{% if r.warranty_amc_status %}{{ status_badge(r.warranty_amc_status) }}{% endif %}
+							<span>{{ r.name }}</span>
+							<a href="/pixtron-portal/product-details?serial_no={{ r.serial_no | urlencode }}">{{ r.serial_no }}</a>
+						</div>
+						{% if r.status == "Closed" and r.resolution_details %}
+						<div style="font-size: 12.5px; color: var(--px-ink-muted); margin-top: 6px; padding: 8px 10px; background: var(--px-bg); border-radius: 8px;">
+							Resolution: {{ r.resolution_details }}
+						</div>
+						{% endif %}
+					</li>
+					{% endfor %}
+				</ol>
+				{% else %}
+				<div class="px-empty" style="padding: 24px 12px;">
+					<div class="px-empty-title">No service requests yet</div>
+					<p style="margin-bottom: 0;">When you submit an issue using the form, you can track its status right here.</p>
+				</div>
+				{% endif %}
+			</div>
+		</section>
+	</div>
+</div>
+{% else %}
+<div class="px-card px-empty">
+	<div class="px-empty-icon" aria-hidden="true">
+		<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2" y="4" width="20" height="13" rx="2"></rect><path d="M8 21h8"></path><path d="M12 17v4"></path></svg>
+	</div>
+	<div class="px-empty-title">No registered TV found</div>
+	<p>Register your Pixtron television warranty first so you can raise a service request for it.</p>
+	<a href="/register-warranty" class="px-btn px-btn-primary">Register Warranty</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block portal_scripts %}
+<script>
+(function () {
+	const form = document.getElementById("pxServiceForm");
+	if (!form) return;
+
+	const serialEl = document.getElementById("pxSrSerial");
+	const descEl = document.getElementById("pxSrDesc");
+	const descErr = document.getElementById("pxSrDescError");
+	const mobileEl = document.getElementById("pxSrMobile");
+	const addrEl = document.getElementById("pxSrAddress");
+	const fileEl = document.getElementById("pxSrImage");
+	const submitBtn = document.getElementById("pxSrSubmit");
+	const feedbackEl = document.getElementById("pxSrFeedback");
+	const badgeEl = document.getElementById("pxSrWarrantyBadge");
+	const hintEl = document.getElementById("pxSrWarrantyHint");
+	const listEl = document.getElementById("pxSrList");
+	const countEl = document.getElementById("pxSrCount");
+
+	function updateWarrantyPreview() {
+		const opt = serialEl.options[serialEl.selectedIndex];
+		if (!opt) return;
+		const st = opt.getAttribute("data-warranty-status") || "Unknown";
+		const color = opt.getAttribute("data-warranty-color") || "grey";
+		const exp = opt.getAttribute("data-expiry");
+		badgeEl.className = "px-badge px-badge-" + color;
+		badgeEl.textContent = st;
+		if (st === "Active" || st === "Expiring Soon") {
+			hintEl.textContent = "Covered under warranty" + (exp ? " until " + window.PixtronPortal.formatDate(exp) : "") + ".";
+		} else if (st === "Expired") {
+			hintEl.textContent = "Warranty expired" + (exp ? " on " + window.PixtronPortal.formatDate(exp) : "") + ". Paid service may apply.";
+		} else {
+			hintEl.textContent = "Warranty status: " + st + ".";
+		}
+	}
+
+	function showBanner(type, html) {
+		const isErr = type === "error";
+		feedbackEl.style.display = "block";
+		feedbackEl.style.padding = "12px 14px";
+		feedbackEl.style.borderRadius = "10px";
+		feedbackEl.style.fontSize = "13.5px";
+		feedbackEl.style.background = isErr ? "var(--px-red-bg)" : "var(--px-green-bg)";
+		feedbackEl.style.color = isErr ? "var(--px-red)" : "var(--px-green)";
+		feedbackEl.style.border = "1px solid " + (isErr ? "var(--px-red-border)" : "var(--px-green-border)");
+		feedbackEl.setAttribute("role", isErr ? "alert" : "status");
+		feedbackEl.innerHTML = html;
+	}
+
+	function renderRequestsList(data) {
+		const P = window.PixtronPortal;
+		const reqs = data.requests || [];
+		countEl.textContent = reqs.length + " total";
+		if (!reqs.length) return;
+		let html = '<ol class="px-timeline-list">';
+		reqs.forEach(function (r) {
+			const st = String(r.status || "").toLowerCase();
+			const dot = st === "closed" ? "green" : st === "work in progress" ? "orange" : st === "cancelled" ? "red" : "blue";
+			html += '<li class="px-timeline-row"><span class="px-tl-dot ' + dot + '" aria-hidden="true"></span>' +
+				'<div class="px-tl-top"><span class="px-tl-title">' + P.escapeHtml(r.product_name) + '</span><span class="px-tl-date">' + P.escapeHtml(r.complaint_date || "") + "</span></div>" +
+				'<div style="font-size:13.5px;color:var(--px-ink-secondary);margin-top:4px;">' + P.escapeHtml(r.complaint_summary || "Service request submitted") + "</div>" +
+				'<div class="px-tl-meta">' + P.renderBadge(r.status) + (r.warranty_amc_status ? " " + P.renderBadge(r.warranty_amc_status) : "") +
+				" <span>" + P.escapeHtml(r.name) + '</span> <a href="/pixtron-portal/product-details?serial_no=' + encodeURIComponent(r.serial_no) + '">' + P.escapeHtml(r.serial_no) + "</a></div>" +
+				(r.status === "Closed" && r.resolution_details ? '<div style="font-size:12.5px;color:var(--px-ink-muted);margin-top:6px;padding:8px 10px;background:var(--px-bg);border-radius:8px;">Resolution: ' + P.escapeHtml(r.resolution_details) + "</div>" : "") +
+				"</li>";
+		});
+		html += "</ol>";
+		listEl.innerHTML = html;
+	}
+
+	function readFileBase64(file) {
+		return new Promise(function (resolve, reject) {
+			if (!file) return resolve({ name: "", data: "" });
+			if (file.size > 5 * 1024 * 1024) {
+				return reject(new Error("Please choose an image smaller than 5 MB."));
+			}
+			const reader = new FileReader();
+			reader.onload = function () { resolve({ name: file.name, data: String(reader.result || "") }); };
+			reader.onerror = function () { reject(new Error("Could not read selected image.")); };
+			reader.readAsDataURL(file);
+		});
+	}
+
+	serialEl.addEventListener("change", updateWarrantyPreview);
+	updateWarrantyPreview();
+
+	form.addEventListener("submit", function (e) {
+		e.preventDefault();
+		descErr.style.display = "none";
+		feedbackEl.style.display = "none";
+
+		const desc = descEl.value.trim();
+		if (desc.length < 5) {
+			descErr.textContent = "Please describe the issue (at least 5 characters).";
+			descErr.style.display = "block";
+			descEl.focus();
+			return;
+		}
+
+		submitBtn.disabled = true;
+		const origText = submitBtn.textContent;
+		submitBtn.textContent = "Submitting…";
+
+		const file = fileEl.files && fileEl.files[0] ? fileEl.files[0] : null;
+		readFileBase64(file).then(function (img) {
+			return window.PixtronPortal.call("pixtron.portal.api.create_service_request", {
+				serial_no: serialEl.value,
+				description: desc,
+				contact_mobile: mobileEl.value.trim(),
+				service_address: addrEl.value.trim(),
+				image_name: img.name,
+				image_data: img.data,
+			});
+		}).then(function (res) {
+			const P = window.PixtronPortal;
+			showBanner("success", "Service request <strong>" + P.escapeHtml(res.name) + "</strong> submitted for <code>" + P.escapeHtml(res.serial_no) + "</code> (" + P.escapeHtml(res.warranty_amc_status || res.status) + ").");
+			descEl.value = "";
+			fileEl.value = "";
+			P.showToast("Service request " + res.name + " submitted");
+			return window.PixtronPortal.call("pixtron.portal.api.get_customer_service_requests", {});
+		}).then(function (updated) {
+			if (updated) renderRequestsList(updated);
+		}).catch(function (err) {
+			const msg = (err && err.message) ? err.message : "Could not submit your service request. Please try again.";
+			showBanner("error", window.PixtronPortal.escapeHtml(msg));
+		}).finally(function () {
+			submitBtn.disabled = false;
+			submitBtn.textContent = origText;
+		});
+	});
+})();
+</script>
+{% endblock %}

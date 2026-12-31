@@ -1,0 +1,224 @@
+{% extends "templates/base.html" %}
+
+{% block favicon %}
+<link rel="shortcut icon" href="/assets/pixtron/images/pixtron-logo-mark.png" type="image/png">
+{% endblock %}
+
+{% block head_include %}
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link
+	href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+	rel="stylesheet">
+<link rel="stylesheet" href="/assets/pixtron/css/pixtron_portal.css?v=18">
+{% endblock %}
+
+{% block banner %}{% endblock %}
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% set is_dealer_mode = (portal_mode == "dealer") %}
+{% set brand_href = "/pixtron-portal/dealer-dashboard" if is_dealer_mode else "/pixtron-portal/customer-dashboard" %}
+{% set brand_sub = "Dealer Portal" if is_dealer_mode else "Support Portal" %}
+
+{% block content %}
+<div id="pxApp" class="px-app" data-portal-mode="{{ 'dealer' if is_dealer_mode else 'customer' }}">
+	<div id="pxBackdrop" class="px-backdrop" aria-hidden="true"></div>
+
+	<aside id="pxSidebar" class="px-sidebar" aria-label="Primary navigation">
+		<div class="px-sidebar-head">
+			<a href="{{ brand_href }}" class="px-brand">
+				<span class="px-brand-mark">
+					<img src="/assets/pixtron/images/pixtron-logo-mark.png" alt="Pixtron logo">
+				</span>
+				<span class="px-brand-text">
+					<span class="px-brand-name">Pixtron</span>
+					<span class="px-brand-sub">{{ brand_sub }}</span>
+				</span>
+			</a>
+			<button id="pxCollapseBtn" type="button" class="px-collapse-btn" aria-label="Collapse sidebar"
+				title="Collapse sidebar">
+				<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+					stroke-linecap="round" stroke-linejoin="round">
+					<path d="m15 18-6-6 6-6"></path>
+				</svg>
+			</button>
+		</div>
+
+		<nav class="px-nav">
+			{% if is_dealer_mode %}
+			<div class="px-nav-group">
+				<div class="px-nav-label">OVERVIEW</div>
+				<a href="/pixtron-portal/dealer-dashboard" class="px-nav-link {% if active_nav == 'dealer_dashboard' %}active{% endif %}" title="Dashboard">
+					<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg>
+					<span>Dashboard</span>
+				</a>
+				<a href="/pixtron-portal/dealer-inventory" class="px-nav-link {% if active_nav == 'dealer_inventory' %}active{% endif %}" title="My Inventory">
+					<svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+					<span>My Inventory</span>
+				</a>
+			</div>
+
+			<div class="px-nav-group">
+				<div class="px-nav-label">SALES</div>
+				<a href="/pixtron-portal/dealer-register-sale" class="px-nav-link {% if active_nav == 'dealer_register_sale' %}active{% endif %}" title="Register Sale">
+					<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg>
+					<span>Register Sale</span>
+				</a>
+				<a href="/pixtron-portal/dealer-sales-history" class="px-nav-link {% if active_nav == 'dealer_sales_history' %}active{% endif %}" title="Sales History">
+					<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8M8 17h5"></path></svg>
+					<span>Sales History</span>
+				</a>
+				<a href="/pixtron-portal/dealer-warranty" class="px-nav-link {% if active_nav == 'dealer_warranty' %}active{% endif %}" title="Warranty Registration">
+					<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg>
+					<span>Warranty Registration</span>
+				</a>
+			</div>
+
+			<div class="px-nav-group">
+				<div class="px-nav-label">ANALYTICS</div>
+				<a href="/pixtron-portal/dealer-performance" class="px-nav-link {% if active_nav == 'dealer_performance' %}active{% endif %}" title="Dealer Performance">
+					<svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+					<span>Dealer Performance</span>
+				</a>
+			</div>
+
+			{% if portal and portal.user_type == "both" %}
+			<div class="px-nav-group">
+				<div class="px-nav-label">ACCOUNT</div>
+				<a href="/pixtron-portal?choose=1" class="px-nav-link" title="Switch Portal">
+					<svg viewBox="0 0 24 24"><path d="M16 3h5v5"></path><path d="M4 20 21 3"></path><path d="M21 16v5h-5"></path><path d="M15 15l6 6"></path><path d="M4 4l5 5"></path></svg>
+					<span>Switch Portal</span>
+				</a>
+			</div>
+			{% endif %}
+
+			{% else %}
+			<div class="px-nav-group">
+				<div class="px-nav-label">OVERVIEW</div>
+				<a href="/pixtron-portal/customer-dashboard" class="px-nav-link {% if active_nav == 'dashboard' %}active{% endif %}" title="Dashboard">
+					<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg>
+					<span>Dashboard</span>
+				</a>
+				<a href="/pixtron-portal/my-products" class="px-nav-link {% if active_nav == 'products' %}active{% endif %}" title="My Products">
+					<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"></rect><path d="M8 21h8"></path><path d="M12 17v4"></path></svg>
+					<span>My Products</span>
+				</a>
+				<a href="/pixtron-portal/warranty-tracking" class="px-nav-link {% if active_nav == 'warranty' %}active{% endif %}" title="Warranty Tracking">
+					<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg>
+					<span>Warranty Tracking</span>
+				</a>
+			</div>
+
+			<div class="px-nav-group">
+				<div class="px-nav-label">SELF-SERVICE</div>
+				{% if actions and actions.any_can_register_warranty %}
+				<a href="/register-warranty" class="px-nav-link" title="Register Warranty">
+					<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg>
+					<span>Register Warranty</span>
+				</a>
+				{% endif %}
+				{% if actions and actions.any_can_request_installation %}
+				<a href="/installation-request" class="px-nav-link" title="Request Installation">
+					<svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
+					<span>Installation Request</span>
+				</a>
+				{% endif %}
+				{% if actions and actions.any_can_track_installation and actions.first_track_serial %}
+				<a href="/pixtron-portal/product-details?serial_no={{ actions.first_track_serial | urlencode }}#installation" class="px-nav-link" title="Track Installation">
+					<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 15"></polyline></svg>
+					<span>Track Installation</span>
+				</a>
+				{% endif %}
+				<a href="/pixtron-portal/service-requests" class="px-nav-link {% if active_nav == 'claims' %}active{% endif %}" title="Service Requests">
+					<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8M8 17h5"></path></svg>
+					<span>Service Requests</span>
+				</a>
+			</div>
+
+			{% if portal and portal.user_type == "both" %}
+			<div class="px-nav-group">
+				<div class="px-nav-label">WORKSPACE</div>
+				<a href="/pixtron-portal?choose=1" class="px-nav-link" title="Switch Portal">
+					<svg viewBox="0 0 24 24"><path d="M16 3h5v5"></path><path d="M4 20 21 3"></path><path d="M21 16v5h-5"></path><path d="M15 15l6 6"></path><path d="M4 4l5 5"></path></svg>
+					<span>Switch Portal</span>
+				</a>
+			</div>
+			{% endif %}
+			{% endif %}
+		</nav>
+
+		<div class="px-sidebar-footer">
+			<div class="px-sidebar-user">
+				<span class="px-avatar">{{ (portal.full_name[:1] if portal and portal.full_name else "U") | upper }}</span>
+				<span class="px-sidebar-user-meta">
+					<div class="px-sidebar-user-name">{{ portal.full_name if portal else "Account" }}</div>
+					<div class="px-sidebar-user-email">{{ portal.user if portal else "" }}</div>
+				</span>
+			</div>
+			<a href="/logout" class="px-nav-link px-signout-link" title="Sign out">
+				<svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+				<span>Sign out</span>
+			</a>
+		</div>
+	</aside>
+
+	<div class="px-main">
+		<header class="px-topbar">
+			<div class="px-topbar-left">
+				<button id="pxMenuBtn" type="button" class="px-menu-btn" aria-label="Open navigation menu" aria-expanded="false">
+					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="17" x2="20" y2="17"></line></svg>
+				</button>
+				<span class="px-topbar-title">{{ page_heading or title or "Pixtron Portal" }}</span>
+			</div>
+
+			<div class="px-topbar-right">
+				{% if portal and portal.user_type == "both" %}
+				<a href="/pixtron-portal?choose=1" class="px-btn px-btn-secondary px-btn-sm px-hide-sm">Switch Portal</a>
+				{% endif %}
+				<div class="px-profile">
+					<button id="pxProfileBtn" type="button" class="px-profile-btn" aria-expanded="false" aria-haspopup="menu">
+						<span class="px-avatar" style="width: 26px; height: 26px; font-size: 12px;">{{ (portal.full_name[:1] if portal and portal.full_name else "U") | upper }}</span>
+						<span class="px-hide-sm">{{ portal.full_name if portal else "Account" }}</span>
+						<svg class="px-hide-sm" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+					</button>
+					<div id="pxProfileMenu" class="px-profile-menu" role="menu">
+						<div class="px-profile-head">
+							<div class="px-profile-name">{{ portal.full_name if portal else "" }}</div>
+							<div class="px-profile-email">{{ portal.user if portal else "" }}</div>
+						</div>
+						{% if is_dealer_mode %}
+						<a href="/pixtron-portal/dealer-dashboard" class="px-menu-item" role="menuitem">Dashboard</a>
+						<a href="/pixtron-portal/dealer-inventory" class="px-menu-item" role="menuitem">My Inventory</a>
+						<a href="/pixtron-portal/dealer-sales-history" class="px-menu-item" role="menuitem">Sales History</a>
+						<a href="/pixtron-portal/dealer-performance" class="px-menu-item" role="menuitem">Dealer Performance</a>
+						{% else %}
+						<a href="/pixtron-portal/customer-dashboard" class="px-menu-item" role="menuitem">Dashboard</a>
+						<a href="/pixtron-portal/my-products" class="px-menu-item" role="menuitem">My Products</a>
+						<a href="/pixtron-portal/warranty-tracking" class="px-menu-item" role="menuitem">Warranty Tracking</a>
+						<a href="/pixtron-portal/service-requests" class="px-menu-item" role="menuitem">Service Requests</a>
+						{% endif %}
+						{% if portal and portal.user_type == "both" %}
+						<a href="/pixtron-portal?choose=1" class="px-menu-item" role="menuitem">Switch Portal</a>
+						{% endif %}
+						<a href="/logout" class="px-menu-item danger" role="menuitem">Sign out</a>
+					</div>
+				</div>
+			</div>
+		</header>
+
+		<main class="px-content">
+			{% block portal_content %}{% endblock %}
+		</main>
+	</div>
+</div>
+
+<div id="pxToast" class="px-toast" role="status" aria-live="polite"></div>
+
+<script>
+document.body.classList.add("px-body");
+</script>
+<script src="/assets/pixtron/js/pixtron_portal.js?v=18"></script>
+{% block portal_scripts %}{% endblock %}
+{% endblock %}

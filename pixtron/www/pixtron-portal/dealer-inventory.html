@@ -1,0 +1,231 @@
+{% extends "templates/includes/pixtron_portal/base.html" %}
+{% from "templates/includes/pixtron_portal/macros.html" import status_badge, serial_copy %}
+
+{% block portal_content %}
+<div class="px-page-head">
+	<div>
+		<h1 class="px-page-title">My Inventory</h1>
+		<p class="px-page-sub">Serial-tracked televisions delivered to your dealer account</p>
+	</div>
+	<div class="px-page-actions">
+		<a id="pxInvExportBtn"
+			href="/api/method/pixtron.portal.api.export_dealer_inventory?search={{ filters.search | urlencode }}&amp;item_code={{ filters.item_code | urlencode }}&amp;status={{ filters.status | urlencode }}&amp;from_date={{ filters.from_date | urlencode }}&amp;to_date={{ filters.to_date | urlencode }}"
+			class="px-btn px-btn-secondary">
+			<span>Export CSV</span>
+		</a>
+		<a href="/pixtron-portal/dealer-register-sale" class="px-btn px-btn-primary">
+			<span>Register New Sale</span>
+		</a>
+	</div>
+</div>
+
+<form id="pxInvFilterForm" method="get" action="/pixtron-portal/dealer-inventory" class="px-toolbar">
+	<div class="px-search-wrap">
+		<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+		<input id="pxInvSearch" type="text" name="search" value="{{ filters.search }}" class="px-input" placeholder="Search or scan serial / model..." autocomplete="off">
+	</div>
+	<select name="item_code" class="px-select" aria-label="Filter by product">
+		<option value="">All products</option>
+		{% for opt in inventory.product_options %}
+		<option value="{{ opt.item_code }}" {% if filters.item_code == opt.item_code %}selected{% endif %}>{{ opt.product_name }}</option>
+		{% endfor %}
+	</select>
+	<select name="status" class="px-select" aria-label="Filter by inventory status">
+		<option value="">All statuses</option>
+		<option value="Available" {% if filters.status == "Available" %}selected{% endif %}>Available</option>
+		<option value="Sold" {% if filters.status == "Sold" %}selected{% endif %}>Sold</option>
+		<option value="Returned" {% if filters.status == "Returned" %}selected{% endif %}>Returned</option>
+	</select>
+	<input type="date" name="from_date" value="{{ filters.from_date }}" class="px-input" aria-label="Received from date" title="Received from">
+	<input type="date" name="to_date" value="{{ filters.to_date }}" class="px-input" aria-label="Received to date" title="Received to">
+	<select name="sort_by" class="px-select" aria-label="Sort inventory">
+		<option value="received_desc" {% if filters.sort_by == "received_desc" %}selected{% endif %}>Newest received</option>
+		<option value="serial_asc" {% if filters.sort_by == "serial_asc" %}selected{% endif %}>Serial A–Z</option>
+		<option value="ageing_desc" {% if filters.sort_by == "ageing_desc" %}selected{% endif %}>Oldest stock</option>
+		<option value="status_asc" {% if filters.sort_by == "status_asc" %}selected{% endif %}>Status</option>
+	</select>
+	<button type="submit" class="px-btn px-btn-secondary px-btn-sm">Apply</button>
+	{% if filters.search or filters.item_code or filters.status or filters.from_date or filters.to_date %}
+	<a href="/pixtron-portal/dealer-inventory" class="px-btn px-btn-ghost px-btn-sm">Reset</a>
+	{% endif %}
+	<span class="px-result-count">{{ inventory.total }} unit{{ '' if inventory.total == 1 else 's' }}</span>
+</form>
+
+<section class="px-card" style="padding:0; overflow:hidden;">
+	{% if inventory["items"] %}
+	<div class="px-table-wrap">
+		<table class="px-table">
+			<thead>
+				<tr>
+					<th>Product</th>
+					<th>Serial Number</th>
+					<th>Delivery Note</th>
+					<th>Received</th>
+					<th>Ageing</th>
+					<th>Status</th>
+					<th>Warranty</th>
+					<th style="text-align:right;">Actions</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for row in inventory["items"] %}
+				<tr>
+					<td>
+						<div style="display:flex; align-items:center; gap:10px;">
+							<img src="{{ row.image or '/assets/pixtron/images/pixtron-tv-dark.jpg' }}" alt="{{ row.product_name }}" style="width:52px; height:32px; object-fit:cover; border-radius:4px; border:1px solid var(--px-border); flex-shrink:0;">
+							<div>
+								<div style="font-weight:500;">{{ row.product_name }}</div>
+								<div style="font-size:12px; color:var(--px-ink-muted); font-family:var(--px-mono);">{{ row.item_code }}</div>
+							</div>
+						</div>
+					</td>
+					<td>{{ serial_copy(row.serial_no) }}</td>
+					<td><span style="font-family:var(--px-mono); font-size:12.5px;">{{ row.delivery_note or "—" }}</span></td>
+					<td>{{ row.received_date or "—" }}</td>
+					<td>{% if row.stock_ageing_days is not none %}{{ row.stock_ageing_days }}d{% else %}—{% endif %}</td>
+					<td>
+						{% if row.inventory_status == "Available" %}
+							{{ status_badge("Available", "green") }}
+						{% elif row.inventory_status == "Sold" %}
+							{{ status_badge("Sold", "blue") }}
+							{% if row.is_legacy_sale %}
+							<div style="font-size:11px; color:var(--px-ink-muted); margin-top:3px;">Legacy record</div>
+							{% endif %}
+						{% else %}
+							{{ status_badge(row.inventory_status, "red") }}
+						{% endif %}
+					</td>
+					<td>{{ status_badge(row.warranty_status, row.warranty_color) }}</td>
+					<td style="text-align:right; white-space:nowrap;">
+						<div style="display:inline-flex; gap:6px; align-items:center;">
+							{% if row.can_register_sale %}
+							<a href="/pixtron-portal/dealer-register-sale?serial_no={{ row.serial_no | urlencode }}" class="px-btn px-btn-primary px-btn-sm">Register Sale</a>
+							{% elif row.can_register_warranty %}
+							<a href="/pixtron-portal/dealer-warranty?serial_no={{ row.serial_no | urlencode }}" class="px-btn px-btn-primary px-btn-sm">Register Warranty</a>
+							{% endif %}
+							<button type="button" class="px-btn px-btn-secondary px-btn-sm" data-view-serial="{{ row.serial_no }}">
+								{% if row.inventory_status == "Returned" %}Return Info{% elif row.can_view_sale %}View Details{% else %}Details{% endif %}
+							</button>
+						</div>
+					</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<div class="px-empty">
+		<div class="px-empty-title">No matching inventory</div>
+		<p>Try adjusting your search or filter criteria.</p>
+		<a href="/pixtron-portal/dealer-inventory" class="px-btn px-btn-secondary px-btn-sm">Clear filters</a>
+	</div>
+	{% endif %}
+</section>
+
+{% if inventory.total_pages > 1 %}
+<div class="px-pagination" aria-label="Inventory pagination">
+	{% if inventory.page > 1 %}
+	<a class="px-btn px-btn-secondary px-btn-sm" href="?search={{ filters.search | urlencode }}&amp;item_code={{ filters.item_code | urlencode }}&amp;status={{ filters.status | urlencode }}&amp;from_date={{ filters.from_date | urlencode }}&amp;to_date={{ filters.to_date | urlencode }}&amp;sort_by={{ filters.sort_by | urlencode }}&amp;page={{ inventory.page - 1 }}">Previous</a>
+	{% endif %}
+	<span style="font-size:13px; color:var(--px-ink-muted);">Page {{ inventory.page }} of {{ inventory.total_pages }}</span>
+	{% if inventory.page < inventory.total_pages %}
+	<a class="px-btn px-btn-secondary px-btn-sm" href="?search={{ filters.search | urlencode }}&amp;item_code={{ filters.item_code | urlencode }}&amp;status={{ filters.status | urlencode }}&amp;from_date={{ filters.from_date | urlencode }}&amp;to_date={{ filters.to_date | urlencode }}&amp;sort_by={{ filters.sort_by | urlencode }}&amp;page={{ inventory.page + 1 }}">Next</a>
+	{% endif %}
+</div>
+{% endif %}
+
+<!-- Product Details Modal -->
+<div id="pxInvModal" class="px-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pxInvModalTitle">
+	<div class="px-modal">
+		<div class="px-card-head" style="margin-bottom:16px;">
+			<div>
+				<h2 id="pxInvModalTitle" class="px-card-title">Product Details</h2>
+				<p id="pxInvModalSub" class="px-card-desc"></p>
+			</div>
+			<button id="pxInvModalClose" type="button" class="px-btn px-btn-ghost px-btn-sm" aria-label="Close modal">Close</button>
+		</div>
+		<div id="pxInvModalBody"></div>
+	</div>
+</div>
+{% endblock %}
+
+{% block portal_scripts %}
+<script>
+(function () {
+	"use strict";
+	const modal = document.getElementById("pxInvModal");
+	const closeBtn = document.getElementById("pxInvModalClose");
+	const titleEl = document.getElementById("pxInvModalTitle");
+	const subEl = document.getElementById("pxInvModalSub");
+	const bodyEl = document.getElementById("pxInvModalBody");
+	const esc = PixtronPortal.escapeHtml;
+
+	function closeModal() {
+		modal.classList.remove("open");
+	}
+	closeBtn.addEventListener("click", closeModal);
+	modal.addEventListener("click", function (e) {
+		if (e.target === modal) closeModal();
+	});
+	document.addEventListener("keydown", function (e) {
+		if (e.key === "Escape" && modal.classList.contains("open")) closeModal();
+	});
+
+	document.addEventListener("click", function (e) {
+		const btn = e.target.closest("[data-view-serial]");
+		if (!btn) return;
+		const serial = btn.getAttribute("data-view-serial");
+		titleEl.textContent = serial;
+		subEl.textContent = "Loading authorized details...";
+		bodyEl.innerHTML = '<div style="padding:18px 0; color:var(--px-ink-muted);">Fetching product record...</div>';
+		modal.classList.add("open");
+
+		PixtronPortal.call("pixtron.portal.api.get_dealer_product_details", { serial_no: serial })
+			.then(function (d) {
+				titleEl.textContent = d.product_name || d.item_code;
+				subEl.textContent = d.serial_no + " · " + (d.item_code || "");
+				let html = '<div class="px-kv-grid" style="margin-bottom:20px;">'
+					+ '<div><div class="px-mini-label">Inventory Status</div><div class="px-mini-val">' + PixtronPortal.renderBadge(d.inventory_status) + '</div></div>'
+					+ '<div><div class="px-mini-label">Warranty Status</div><div class="px-mini-val">' + PixtronPortal.renderBadge(d.warranty_status) + '</div></div>'
+					+ '<div><div class="px-mini-label">Delivery Note</div><div class="px-mini-val" style="font-family:var(--px-mono);">' + esc(d.delivery_note || "—") + '</div></div>'
+					+ '<div><div class="px-mini-label">Received Date</div><div class="px-mini-val">' + esc(d.received_date || "—") + '</div></div>'
+					+ '<div><div class="px-mini-label">Stock Ageing</div><div class="px-mini-val">' + (d.stock_ageing_days !== null && d.stock_ageing_days !== undefined ? esc(d.stock_ageing_days) + ' days' : "—") + '</div></div>'
+					+ '<div><div class="px-mini-label">Dealer Account</div><div class="px-mini-val">' + esc(d.dealer || "—") + '</div></div>'
+					+ '</div>';
+
+				if (d.inventory_status === "Sold") {
+					html += '<div style="border-top:1px solid var(--px-border); padding-top:16px; margin-bottom:20px;">'
+						+ '<div class="px-mini-label" style="margin-bottom:10px;">Sale &amp; Warranty Summary</div>'
+						+ '<div class="px-kv-grid">'
+						+ '<div><div class="px-mini-label">Sale Record</div><div class="px-mini-val">' + esc(d.sale_id || "Legacy Warranty") + '</div></div>'
+						+ '<div><div class="px-mini-label">Customer</div><div class="px-mini-val">' + esc(d.customer_name || "—") + '</div></div>'
+						+ '<div><div class="px-mini-label">Purchase Date</div><div class="px-mini-val">' + esc(d.purchase_date || "—") + '</div></div>'
+						+ '<div><div class="px-mini-label">Selling Price</div><div class="px-mini-val">' + (d.selling_price !== null && d.selling_price !== undefined ? "₹" + Number(d.selling_price).toLocaleString("en-IN") : "Not recorded (legacy)") + '</div></div>'
+						+ '<div><div class="px-mini-label">Warranty ID</div><div class="px-mini-val">' + esc(d.warranty_reg_id || "Pending") + '</div></div>'
+						+ '<div><div class="px-mini-label">Warranty Expiry</div><div class="px-mini-val">' + esc(d.warranty_expiry_date || "—") + '</div></div>'
+						+ '</div></div>';
+				} else if (d.inventory_status === "Returned") {
+					html += '<div class="px-alert-banner" style="margin-bottom:20px;"><span>This unit was returned via Delivery Note return and cannot be sold or registered for warranty.</span></div>';
+				}
+
+				html += '<div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">';
+				if (d.can_register_sale) {
+					html += '<a href="/pixtron-portal/dealer-register-sale?serial_no=' + encodeURIComponent(d.serial_no) + '" class="px-btn px-btn-primary px-btn-sm">Register Sale</a>';
+				}
+				if (d.can_register_warranty) {
+					html += '<a href="/pixtron-portal/dealer-warranty?serial_no=' + encodeURIComponent(d.serial_no) + '" class="px-btn px-btn-primary px-btn-sm">Register Warranty</a>';
+				}
+				if (d.sale_id) {
+					html += '<a href="/pixtron-portal/dealer-sales-history?search=' + encodeURIComponent(d.serial_no) + '" class="px-btn px-btn-secondary px-btn-sm">View in Sales History</a>';
+				}
+				html += '</div>';
+				bodyEl.innerHTML = html;
+			})
+			.catch(function () {
+				subEl.textContent = "";
+				bodyEl.innerHTML = '<div style="color:var(--px-red-text); padding:12px 0;">Unable to load details for this serial number.</div>';
+			});
+	});
+})();
+</script>
+{% endblock %}

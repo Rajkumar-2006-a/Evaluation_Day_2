@@ -1,0 +1,104 @@
+{% extends "templates/base.html" %}
+
+{% block favicon %}
+<link rel="shortcut icon" href="/assets/pixtron/images/pixtron-logo-mark.png" type="image/png">
+{% endblock %}
+
+{% block head_include %}
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link
+	href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+	rel="stylesheet">
+<link rel="stylesheet" href="/assets/pixtron/css/pixtron_portal.css?v=18">
+{% endblock %}
+
+{% block banner %}{% endblock %}
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block content %}
+<div class="px-router">
+	<div class="px-router-inner">
+		<div style="text-align: center; margin-bottom: 32px;">
+			<div class="px-logo-plaque">
+				<img src="/assets/pixtron/images/pixtron-logo-full.png" alt="Pixtron Televisions">
+			</div>
+			<h1 class="px-page-h1" style="margin-bottom: 6px;">Pixtron Portal</h1>
+			<p class="px-page-sub">Signed in as <strong style="color: var(--px-ink);">{{ portal.full_name }}</strong>
+				({{ portal.user }})</p>
+		</div>
+
+		{% if is_admin %}
+		<div class="px-two-col" style="margin-top: 0;">
+			<div class="px-card" style="display: flex; flex-direction: column; gap: 12px;">
+				<h2 class="px-card-title" style="font-size: 18px;">Admin Console</h2>
+				<p style="font-size: 14px; color: var(--px-ink-muted); flex: 1; margin: 0;">
+					Monitor revenue, manufacturing, inventory, dealers, customers, warranties, installations, and service.
+				</p>
+				<a href="/pixtron-portal/admin-dashboard" class="px-btn px-btn-primary">Open Admin Console</a>
+			</div>
+			<div class="px-card" style="display: flex; flex-direction: column; gap: 12px;">
+				<h2 class="px-card-title" style="font-size: 18px;">ERPNext Desk</h2>
+				<p style="font-size: 14px; color: var(--px-ink-muted); flex: 1; margin: 0;">
+					Switch to the standard ERPNext backend workspace to create and manage accounting or stock records.
+				</p>
+				<a href="/app" class="px-btn px-btn-secondary">Open ERPNext Desk</a>
+			</div>
+		</div>
+		{% elif portal.user_type == "both" %}
+		<div class="px-two-col" style="margin-top: 0;">
+			<div class="px-card" style="display: flex; flex-direction: column; gap: 12px;">
+				<h2 class="px-card-title" style="font-size: 18px;">Customer Portal</h2>
+				<p style="font-size: 14px; color: var(--px-ink-muted); flex: 1; margin: 0;">
+					Track your registered Pixtron televisions, warranty coverage, installations, and service activity.
+				</p>
+				<div style="font-size: 13px; font-weight: 600; color: var(--px-ink-secondary);">{{
+					portal.customer_product_count }} registered product(s)</div>
+				<a href="/pixtron-portal/customer-dashboard" class="px-btn px-btn-primary">Open Customer Portal</a>
+			</div>
+			<div class="px-card" style="display: flex; flex-direction: column; gap: 12px;">
+				<h2 class="px-card-title" style="font-size: 18px;">Dealer Portal</h2>
+				<p style="font-size: 14px; color: var(--px-ink-muted); flex: 1; margin: 0;">
+					Manage dealer stock, customer warranty registrations, sales reports, and installations.
+				</p>
+				<div style="font-size: 13px; font-weight: 600; color: var(--px-ink-secondary);">{{
+					portal.dealer_customers | join(", ") }} &middot; {{ portal.dealer_product_count }} product(s)</div>
+				<a href="/pixtron-portal/dealer-dashboard" class="px-btn px-btn-secondary">Open Dealer Portal</a>
+			</div>
+		</div>
+		{% elif portal.user_type == "unassigned" %}
+		<div class="px-card px-empty">
+			<div class="px-empty-icon" aria-hidden="true">
+				<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+					<rect x="2" y="4" width="20" height="13" rx="2"></rect>
+					<path d="M8 21h8"></path>
+					<path d="M12 17v4"></path>
+				</svg>
+			</div>
+			<div class="px-empty-title">No products linked yet</div>
+			<p>Your account (<strong>{{ portal.user }}</strong>) is signed in, but no Pixtron products or dealer account
+				are linked to it yet.</p>
+			{% if portal.dealer_role_missing %}
+			<div class="px-alert-banner" style="text-align: left; max-width: 480px; margin: 0 auto 20px;">
+				Your email matches a dealer record, but the <strong>Pixtron Dealer</strong> role has not been assigned
+				yet. Please contact Pixtron Support.
+			</div>
+			{% endif %}
+			<a href="/logout" class="px-btn px-btn-secondary">Sign out</a>
+		</div>
+		{% else %}
+		<div class="px-card px-empty">
+			<div class="px-empty-title">Opening your workspace</div>
+			<p>Select continue if you are not redirected automatically.</p>
+			<a href="{{ portal.default_route }}" class="px-btn px-btn-primary">Continue</a>
+		</div>
+		{% endif %}
+	</div>
+</div>
+
+<script>
+	document.body.classList.add("px-body");
+</script>
+{% endblock %}

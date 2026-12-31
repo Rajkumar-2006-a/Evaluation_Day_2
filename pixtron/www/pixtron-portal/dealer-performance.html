@@ -1,0 +1,233 @@
+{% extends "templates/includes/pixtron_portal/base.html" %}
+
+{% block portal_content %}
+{% set s = perf.summary %}
+{% set monthly = perf.charts.monthly_sales %}
+{% set prod_sales = perf.charts.product_sales %}
+{% set inv_split = perf.charts.inventory_split %}
+{% set war_split = perf.charts.warranty_split %}
+{% set max_units = (monthly | map(attribute='units') | max) if monthly else 1 %}
+{% if max_units < 1 %}{% set max_units = 1 %}{% endif %}
+{% set max_prod = (prod_sales | map(attribute='units') | max) if prod_sales else 1 %}
+{% if max_prod < 1 %}{% set max_prod = 1 %}{% endif %}
+{% set inv_total = (inv_split.sold + inv_split.available) or 1 %}
+{% set sold_pct = ((inv_split.sold / inv_total) * 100) | round | int %}
+{% set avail_pct = 100 - sold_pct %}
+{% set war_total = (war_split.registered + war_split.pending) or 1 %}
+{% set war_pct = ((war_split.registered / war_total) * 100) | round | int %}
+{% set max_age = (perf.stock_ageing | map(attribute='count') | max) if perf.stock_ageing else 1 %}
+{% if max_age < 1 %}{% set max_age = 1 %}{% endif %}
+
+<div class="px-page-head">
+	<div>
+		<h1 class="px-page-title">Dealer Performance</h1>
+		<p class="px-page-sub">Sales trends, inventory turnover, stock ageing, and warranty completion for your account</p>
+	</div>
+	<div class="px-page-actions">
+		<a href="/pixtron-portal/dealer-sales-history" class="px-btn px-btn-secondary">Sales History</a>
+		<a href="/pixtron-portal/dealer-register-sale" class="px-btn px-btn-primary">Register Sale</a>
+	</div>
+</div>
+
+{% if s.has_incomplete_revenue %}
+<div class="px-alert-banner" role="status">
+	<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+	<span>Legacy warranty records without Dealer Sales Registrations are counted in unit totals, while unknown selling prices are excluded from revenue.</span>
+</div>
+{% endif %}
+
+<section class="px-kpi-grid-6" aria-label="Dealer performance metrics">
+	<div class="px-kpi">
+		<div>
+			<div class="px-kpi-label">Total Units Sold</div>
+			<div class="px-kpi-value">{{ s.total_sold }}</div>
+			<div class="px-kpi-hint">Lifetime authorized</div>
+		</div>
+	</div>
+	<div class="px-kpi">
+		<div>
+			<div class="px-kpi-label">Recorded Revenue</div>
+			<div class="px-kpi-value">&#8377;{{ "{:,.0f}".format(s.total_revenue or 0) }}</div>
+			<div class="px-kpi-hint">{% if s.has_incomplete_revenue %}Excludes legacy N/A{% else %}Total DSR sales{% endif %}</div>
+		</div>
+	</div>
+	<div class="px-kpi">
+		<div>
+			<div class="px-kpi-label">Current Month</div>
+			<div class="px-kpi-value">{{ s.current_month_sales }}</div>
+			<div class="px-kpi-hint">&#8377;{{ "{:,.0f}".format(s.current_month_revenue or 0) }} recorded</div>
+		</div>
+	</div>
+	<div class="px-kpi">
+		<div>
+			<div class="px-kpi-label">Month Growth</div>
+			<div class="px-kpi-value">
+				{% if s.monthly_growth_pct is not none %}
+					{{ "+" if s.monthly_growth_pct > 0 else "" }}{{ s.monthly_growth_pct }}%
+				{% else %}
+					—
+				{% endif %}
+			</div>
+			<div class="px-kpi-hint">vs {{ s.previous_month_sales }} prev month</div>
+		</div>
+	</div>
+	<div class="px-kpi">
+		<div>
+			<div class="px-kpi-label">Available Stock</div>
+			<div class="px-kpi-value">{{ s.available_stock }}</div>
+			<div class="px-kpi-hint">Ready for sale</div>
+		</div>
+	</div>
+	<div class="px-kpi">
+		<div>
+			<div class="px-kpi-label">Warranty Rate</div>
+			<div class="px-kpi-value">{{ s.warranty_completion_pct }}%</div>
+			<div class="px-kpi-hint {% if s.warranty_pending > 0 %}warn{% else %}good{% endif %}">{{ s.warranty_registered }}/{{ s.total_sold }} registered</div>
+		</div>
+	</div>
+</section>
+
+<div class="px-two-col">
+	<!-- Monthly Sales Trend -->
+	<section class="px-card">
+		<div class="px-card-head">
+			<div>
+				<h2 class="px-card-title">Monthly Sales Trend</h2>
+				<p class="px-card-desc">Units sold across the past 6 months</p>
+			</div>
+		</div>
+		<div class="px-chart-wrap">
+			<svg viewBox="0 0 600 220" role="img" aria-label="Monthly sales trend chart">
+				<line x1="30" y1="178" x2="582" y2="178" stroke="var(--px-border)" stroke-width="1"></line>
+				{% for pt in monthly %}
+				{% set bx = 44 + (loop.index0 * 90) %}
+				{% set bh = ((pt.units / max_units) * 136) | round | int %}
+				{% set by = 178 - bh %}
+				<rect x="{{ bx }}" y="{{ by if pt.units > 0 else 175 }}" width="46" height="{{ bh if pt.units > 0 else 3 }}" rx="3" fill="{{ 'var(--px-brand-cyan)' if pt.units > 0 else 'var(--px-border)' }}"></rect>
+				<text x="{{ bx + 23 }}" y="{{ (by - 8) if pt.units > 0 else 166 }}" text-anchor="middle" fill="var(--px-ink-secondary)" font-size="11" font-family="JetBrains Mono, monospace">{{ pt.units }}</text>
+				<text x="{{ bx + 23 }}" y="198" text-anchor="middle" fill="var(--px-ink-muted)" font-size="11" font-family="Plus Jakarta Sans, sans-serif">{{ pt.label.split(' ')[0] }}</text>
+				{% endfor %}
+			</svg>
+		</div>
+	</section>
+
+	<!-- Best-selling TV Models -->
+	<section class="px-card">
+		<div class="px-card-head">
+			<div>
+				<h2 class="px-card-title">Best-Selling TV Models</h2>
+				<p class="px-card-desc">Units sold and recorded revenue by model</p>
+			</div>
+		</div>
+		{% if prod_sales %}
+		<div class="px-bar-list">
+			{% for ps in prod_sales %}
+			{% set pct = ((ps.units / max_prod) * 100) | round | int %}
+			<div>
+				<div class="px-bar-row-top">
+					<span>{{ ps.product_name }} <code style="font-family:var(--px-mono); font-size:11.5px; color:var(--px-ink-subtle);">{{ ps.item_code }}</code></span>
+					<span style="font-family:var(--px-mono);">{{ ps.units }} units · &#8377;{{ "{:,.0f}".format(ps.revenue or 0) }}</span>
+				</div>
+				<div class="px-progress">
+					<div class="px-progress-fill" style="width:{{ pct }}%; background:var(--px-brand-cyan);"></div>
+				</div>
+			</div>
+			{% endfor %}
+		</div>
+		{% else %}
+		<div class="px-empty" style="padding:28px 16px;">
+			<div class="px-empty-title">No sales data yet</div>
+			<p>Product rankings will appear once customer sales are registered.</p>
+		</div>
+		{% endif %}
+	</section>
+
+	<!-- Sold vs Available Inventory -->
+	<section class="px-card">
+		<div class="px-card-head">
+			<div>
+				<h2 class="px-card-title">Sold vs Available Inventory</h2>
+				<p class="px-card-desc">Current balance of active stock assigned to your account</p>
+			</div>
+		</div>
+		{% if inv_split.sold + inv_split.available > 0 %}
+		<div style="display:flex; height:18px; border-radius:4px; overflow:hidden; background:var(--px-border); margin-bottom:18px;">
+			{% if sold_pct > 0 %}
+			<div style="width:{{ sold_pct }}%; background:var(--px-brand-cyan);" title="Sold: {{ inv_split.sold }}"></div>
+			{% endif %}
+			{% if avail_pct > 0 %}
+			<div style="width:{{ avail_pct }}%; background:var(--px-green);" title="Available: {{ inv_split.available }}"></div>
+			{% endif %}
+		</div>
+		<div class="px-kv-grid">
+			<div>
+				<div class="px-mini-label">Sold</div>
+				<div class="px-mini-val">{{ inv_split.sold }} units ({{ sold_pct }}%)</div>
+			</div>
+			<div>
+				<div class="px-mini-label">Available</div>
+				<div class="px-mini-val">{{ inv_split.available }} units ({{ avail_pct }}%)</div>
+			</div>
+		</div>
+		{% else %}
+		<div style="font-size:13px; color:var(--px-ink-muted);">No inventory assigned yet.</div>
+		{% endif %}
+	</section>
+
+	<!-- Warranty Registration Overview -->
+	<section class="px-card">
+		<div class="px-card-head">
+			<div>
+				<h2 class="px-card-title">Warranty Registration Overview</h2>
+				<p class="px-card-desc">Completion rate across sold televisions</p>
+			</div>
+		</div>
+		{% if war_split.registered + war_split.pending > 0 %}
+		<div style="display:flex; height:18px; border-radius:4px; overflow:hidden; background:var(--px-border); margin-bottom:18px;">
+			{% if war_pct > 0 %}
+			<div style="width:{{ war_pct }}%; background:var(--px-green);" title="Registered: {{ war_split.registered }}"></div>
+			{% endif %}
+			{% if 100 - war_pct > 0 %}
+			<div style="width:{{ 100 - war_pct }}%; background:var(--px-amber);" title="Pending: {{ war_split.pending }}"></div>
+			{% endif %}
+		</div>
+		<div class="px-kv-grid">
+			<div>
+				<div class="px-mini-label">Registered</div>
+				<div class="px-mini-val">{{ war_split.registered }} units ({{ war_pct }}%)</div>
+			</div>
+			<div>
+				<div class="px-mini-label">Pending</div>
+				<div class="px-mini-val">{{ war_split.pending }} units ({{ 100 - war_pct }}%)</div>
+			</div>
+		</div>
+		{% else %}
+		<div style="font-size:13px; color:var(--px-ink-muted);">No sold units awaiting warranty tracking.</div>
+		{% endif %}
+	</section>
+</div>
+
+<!-- Stock Ageing -->
+<section class="px-card" style="margin-top:24px;">
+	<div class="px-card-head">
+		<div>
+			<h2 class="px-card-title">Available Stock Ageing</h2>
+			<p class="px-card-desc">Age of unsold stock since Delivery Note receipt date</p>
+		</div>
+	</div>
+	<div class="px-bar-list">
+		{% for row in perf.stock_ageing %}
+		{% set pct = ((row.count / max_age) * 100) | round | int if row.count > 0 else 0 %}
+		<div>
+			<div class="px-bar-row-top">
+				<span>{{ row.bucket }}</span>
+				<span style="font-family:var(--px-mono);">{{ row.count }} unit{{ '' if row.count == 1 else 's' }}</span>
+			</div>
+			<div class="px-progress">
+				<div class="px-progress-fill {{ 'red' if loop.index == 4 else ('orange' if loop.index == 3 else 'green') }}" style="width:{{ pct }}%;"></div>
+			</div>
+		</div>
+		{% endfor %}
+	</div>
+</section>
+{% endblock %}

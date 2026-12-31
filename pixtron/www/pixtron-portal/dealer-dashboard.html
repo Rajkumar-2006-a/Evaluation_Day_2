@@ -1,0 +1,347 @@
+{% extends "templates/includes/pixtron_portal/base.html" %}
+{% from "templates/includes/pixtron_portal/macros.html" import status_badge, serial_copy %}
+
+{% block portal_content %}
+{% set s = dashboard.summary %}
+{% set monthly = dashboard.charts.monthly_sales %}
+{% set product_sales = dashboard.charts.product_sales %}
+{% set max_units = (monthly | map(attribute='units') | max) if monthly else 1 %}
+{% if max_units < 1 %}{% set max_units = 1 %}{% endif %}
+{% set max_prod = (product_sales | map(attribute='units') | max) if product_sales else 1 %}
+{% if max_prod < 1 %}{% set max_prod = 1 %}{% endif %}
+
+<div class="px-page-head">
+	<div>
+		<h1 class="px-page-title">Welcome back, {{ portal.full_name }}</h1>
+		<p class="px-page-sub">
+			Authorized stock, customer sales, and warranty status
+			{% if dashboard.dealer_customers %} · {{ dashboard.dealer_customers | join(", ") }}{% endif %}
+		</p>
+	</div>
+	<div class="px-page-actions">
+		<a href="/pixtron-portal/dealer-register-sale" class="px-btn px-btn-primary">
+			<span>Register New Sale</span>
+		</a>
+		<a href="/pixtron-portal/dealer-inventory" class="px-btn px-btn-secondary">
+			<span>View Inventory</span>
+		</a>
+	</div>
+</div>
+
+{% if s.has_incomplete_revenue %}
+<div class="px-alert-banner" role="status">
+	<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+	<span>Some historical warranty records predate Dealer Sales Registration. Unknown historical selling prices are excluded from revenue totals.</span>
+</div>
+{% endif %}
+
+<section class="px-kpi-grid-6" aria-label="Dealer summary metrics">
+	<div class="px-kpi">
+		<div>
+			<div class="px-kpi-label">Total Received</div>
+			<div class="px-kpi-value">{{ s.total_received }}</div>
+			<div class="px-kpi-hint">Delivered to account</div>
+		</div>
+		<span class="px-kpi-icon">
+			<svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+		</span>
+	</div>
+	<div class="px-kpi">
+		<div>
+			<div class="px-kpi-label">Available Stock</div>
+			<div class="px-kpi-value">{{ s.available_stock }}</div>
+			<div class="px-kpi-hint {% if s.available_stock > 0 %}good{% endif %}">Ready to sell</div>
+		</div>
+		<span class="px-kpi-icon">
+			<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>
+		</span>
+	</div>
+	<div class="px-kpi">
+		<div>
+			<div class="px-kpi-label">Total Sold</div>
+			<div class="px-kpi-value">{{ s.total_sold }}</div>
+			<div class="px-kpi-hint">{% if s.returned_count %}{{ s.returned_count }} returned{% else %}Recorded &amp; legacy{% endif %}</div>
+		</div>
+		<span class="px-kpi-icon">
+			<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"></path></svg>
+		</span>
+	</div>
+	<div class="px-kpi">
+		<div>
+			<div class="px-kpi-label">Warranty Registered</div>
+			<div class="px-kpi-value">{{ s.warranty_registered }}</div>
+			<div class="px-kpi-hint good">Active customer records</div>
+		</div>
+		<span class="px-kpi-icon">
+			<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+		</span>
+	</div>
+	<div class="px-kpi">
+		<div>
+			<div class="px-kpi-label">Pending Warranties</div>
+			<div class="px-kpi-value">{{ s.pending_warranties }}</div>
+			<div class="px-kpi-hint {% if s.pending_warranties > 0 %}warn{% endif %}">{% if s.pending_warranties > 0 %}Action needed{% else %}All caught up{% endif %}</div>
+		</div>
+		<span class="px-kpi-icon">
+			<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 15"></polyline></svg>
+		</span>
+	</div>
+	<div class="px-kpi">
+		<div>
+			<div class="px-kpi-label">Month Revenue</div>
+			<div class="px-kpi-value">&#8377;{{ "{:,.0f}".format(s.current_month_revenue or 0) }}</div>
+			<div class="px-kpi-hint">{% if s.has_incomplete_revenue %}Recorded DSR only{% else %}Current month{% endif %}</div>
+		</div>
+		<span class="px-kpi-icon">
+			<svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+		</span>
+	</div>
+</section>
+
+<div class="px-dash-grid">
+	<div class="px-dash-col">
+		<!-- Monthly Sales SVG Chart -->
+		<section class="px-card">
+			<div class="px-card-head">
+				<div>
+					<h2 class="px-card-title">Monthly Sales</h2>
+					<p class="px-card-desc">Units sold over the last 6 months</p>
+				</div>
+				<a href="/pixtron-portal/dealer-performance" class="px-btn px-btn-ghost px-btn-sm">Full analytics</a>
+			</div>
+			<div class="px-chart-wrap" aria-label="Monthly sales bar chart">
+				<svg viewBox="0 0 600 200" role="img" aria-label="Monthly unit sales chart">
+					<line x1="28" y1="162" x2="584" y2="162" stroke="var(--px-border)" stroke-width="1"></line>
+					{% for pt in monthly %}
+					{% set slot = 90 %}
+					{% set bx = 42 + (loop.index0 * slot) %}
+					{% set bh = ((pt.units / max_units) * 124) | round | int %}
+					{% set by = 162 - bh %}
+					<rect x="{{ bx }}" y="{{ by if pt.units > 0 else 159 }}" width="44" height="{{ bh if pt.units > 0 else 3 }}" rx="3" fill="{{ 'var(--px-brand-cyan)' if pt.units > 0 else 'var(--px-border)' }}"></rect>
+					<text x="{{ bx + 22 }}" y="{{ (by - 8) if pt.units > 0 else 150 }}" text-anchor="middle" fill="var(--px-ink-secondary)" font-size="11" font-family="JetBrains Mono, monospace">{{ pt.units }}</text>
+					<text x="{{ bx + 22 }}" y="182" text-anchor="middle" fill="var(--px-ink-muted)" font-size="11" font-family="Plus Jakarta Sans, sans-serif">{{ pt.label.split(' ')[0] }}</text>
+					{% endfor %}
+				</svg>
+			</div>
+		</section>
+
+		<!-- Recent Sales Table -->
+		<section class="px-card">
+			<div class="px-card-head">
+				<div>
+					<h2 class="px-card-title">Recent Sales</h2>
+					<p class="px-card-desc">Latest customer sales and legacy warranty records</p>
+				</div>
+				<a href="/pixtron-portal/dealer-sales-history" class="px-btn px-btn-ghost px-btn-sm">View all</a>
+			</div>
+			{% if dashboard.recent_sales %}
+			<div class="px-table-wrap">
+				<table class="px-table">
+					<thead>
+						<tr>
+							<th>Serial</th>
+							<th>Product</th>
+							<th>Customer</th>
+							<th>Date</th>
+							<th>Price</th>
+							<th>Warranty</th>
+						</tr>
+					</thead>
+					<tbody>
+						{% for row in dashboard.recent_sales %}
+						<tr>
+							<td>{{ serial_copy(row.serial_no) }}</td>
+							<td>{{ row.product_name }}</td>
+							<td>
+								{{ row.customer_name or "—" }}
+								{% if row.is_legacy_sale %}
+								<span class="px-badge px-badge-grey" style="margin-left:6px;">Legacy</span>
+								{% endif %}
+							</td>
+							<td>{{ row.purchase_date or "—" }}</td>
+							<td>
+								{% if row.selling_price is not none %}
+									&#8377;{{ "{:,.0f}".format(row.selling_price) }}
+								{% else %}
+									<span style="color:var(--px-ink-subtle);">N/A</span>
+								{% endif %}
+							</td>
+							<td>{{ status_badge(row.warranty_status, row.warranty_color) }}</td>
+						</tr>
+						{% endfor %}
+					</tbody>
+				</table>
+			</div>
+			{% else %}
+			<div class="px-empty">
+				<div class="px-empty-title">No sales recorded yet</div>
+				<p>Register your first customer sale to track inventory and warranty status here.</p>
+				<a href="/pixtron-portal/dealer-register-sale" class="px-btn px-btn-primary px-btn-sm">Register Sale</a>
+			</div>
+			{% endif %}
+		</section>
+	</div>
+
+	<div class="px-dash-col">
+		<!-- Quick Actions -->
+		<section class="px-card">
+			<div class="px-card-head" style="margin-bottom:12px;">
+				<div>
+					<h2 class="px-card-title">Quick Actions</h2>
+					<p class="px-card-desc">Common dealer workflows</p>
+				</div>
+			</div>
+			<div class="px-action-list">
+				<a href="/pixtron-portal/dealer-register-sale" class="px-action-row">
+					<span class="px-action-icon">
+						<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg>
+					</span>
+					<span class="px-action-text">
+						<div class="px-action-title">Register New Sale</div>
+						<div class="px-action-desc">Record an end-customer purchase for available stock</div>
+					</span>
+					<svg class="px-action-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+				</a>
+				<a href="/pixtron-portal/dealer-inventory" class="px-action-row">
+					<span class="px-action-icon">
+						<svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+					</span>
+					<span class="px-action-text">
+						<div class="px-action-title">View Inventory</div>
+						<div class="px-action-desc">{{ s.available_stock }} unit{{ '' if s.available_stock == 1 else 's' }} available in stock</div>
+					</span>
+					<svg class="px-action-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+				</a>
+				<a href="/pixtron-portal/dealer-warranty" class="px-action-row">
+					<span class="px-action-icon">
+						<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg>
+					</span>
+					<span class="px-action-text">
+						<div class="px-action-title">Register Warranty</div>
+						<div class="px-action-desc">{{ s.pending_warranties }} sold unit{{ '' if s.pending_warranties == 1 else 's' }} pending warranty</div>
+					</span>
+					<svg class="px-action-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+				</a>
+				<a href="/pixtron-portal/dealer-sales-history" class="px-action-row">
+					<span class="px-action-icon">
+						<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
+					</span>
+					<span class="px-action-text">
+						<div class="px-action-title">View Sales History</div>
+						<div class="px-action-desc">Inspect invoices, warranty status, and CSV exports</div>
+					</span>
+					<svg class="px-action-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+				</a>
+			</div>
+		</section>
+
+		<!-- Product-wise Sales -->
+		<section class="px-card">
+			<div class="px-card-head" style="margin-bottom:14px;">
+				<div>
+					<h2 class="px-card-title">Product-wise Sales</h2>
+					<p class="px-card-desc">Units sold by TV model</p>
+				</div>
+			</div>
+			{% if product_sales %}
+			<div class="px-bar-list">
+				{% for ps in product_sales[:6] %}
+				{% set pct = ((ps.units / max_prod) * 100) | round | int %}
+				<div>
+					<div class="px-bar-row-top">
+						<span>{{ ps.product_name }}</span>
+						<span style="font-family:var(--px-mono);">{{ ps.units }} sold</span>
+					</div>
+					<div class="px-progress">
+						<div class="px-progress-fill green" style="width:{{ pct }}%; background:var(--px-brand-cyan);"></div>
+					</div>
+				</div>
+				{% endfor %}
+			</div>
+			{% else %}
+			<div style="font-size:13px; color:var(--px-ink-muted);">No product sales recorded yet.</div>
+			{% endif %}
+		</section>
+
+		<!-- Pending Warranties -->
+		<section class="px-card">
+			<div class="px-card-head" style="margin-bottom:14px;">
+				<div>
+					<h2 class="px-card-title">Pending Warranties</h2>
+					<p class="px-card-desc">Sold units awaiting warranty activation</p>
+				</div>
+				<a href="/pixtron-portal/dealer-warranty" class="px-btn px-btn-ghost px-btn-sm">Manage</a>
+			</div>
+			{% if dashboard.pending_warranty_items %}
+			<div class="px-action-list">
+				{% for item in dashboard.pending_warranty_items %}
+				<div class="px-action-row" style="cursor:default;">
+					<span class="px-action-text">
+						<div class="px-action-title">{{ item.product_name }} · <code class="px-serial-code">{{ item.serial_no }}</code></div>
+						<div class="px-action-desc">{{ item.customer_name or "Customer" }} · Sold {{ item.purchase_date or "—" }}</div>
+					</span>
+					{% if item.can_register_warranty %}
+					<a href="/pixtron-portal/dealer-warranty?serial_no={{ item.serial_no | urlencode }}" class="px-btn px-btn-secondary px-btn-sm">Activate</a>
+					{% endif %}
+				</div>
+				{% endfor %}
+			</div>
+			{% else %}
+			<div style="font-size:13px; color:var(--px-ink-muted);">All recorded sales have warranties registered.</div>
+			{% endif %}
+		</section>
+	</div>
+</div>
+
+<!-- Recently Received -->
+<section class="px-card" style="margin-top:24px;">
+	<div class="px-card-head">
+		<div>
+			<h2 class="px-card-title">Recently Received Stock</h2>
+			<p class="px-card-desc">Latest units delivered to your dealer account via Delivery Notes</p>
+		</div>
+		<a href="/pixtron-portal/dealer-inventory" class="px-btn px-btn-ghost px-btn-sm">Open inventory</a>
+	</div>
+	{% if dashboard.recent_received %}
+	<div class="px-table-wrap">
+		<table class="px-table">
+			<thead>
+				<tr>
+					<th>Serial</th>
+					<th>Product</th>
+					<th>Delivery Note</th>
+					<th>Received Date</th>
+					<th>Ageing</th>
+					<th>Status</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for row in dashboard.recent_received %}
+				<tr>
+					<td>{{ serial_copy(row.serial_no) }}</td>
+					<td>{{ row.product_name }}</td>
+					<td><span style="font-family:var(--px-mono); font-size:12.5px;">{{ row.delivery_note or "—" }}</span></td>
+					<td>{{ row.received_date or "—" }}</td>
+					<td>{% if row.stock_ageing_days is not none %}{{ row.stock_ageing_days }}d{% else %}—{% endif %}</td>
+					<td>
+						{% if row.inventory_status == "Available" %}
+							{{ status_badge("Available", "green") }}
+						{% elif row.inventory_status == "Sold" %}
+							{{ status_badge("Sold", "blue") }}
+						{% else %}
+							{{ status_badge(row.inventory_status, "red") }}
+						{% endif %}
+					</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<div class="px-empty">
+		<div class="px-empty-title">No stock deliveries found</div>
+		<p>Units dispatched from Pixtron via submitted Delivery Notes will appear here automatically.</p>
+	</div>
+	{% endif %}
+</section>
+{% endblock %}

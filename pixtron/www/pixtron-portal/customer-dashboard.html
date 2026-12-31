@@ -1,0 +1,323 @@
+{% extends "templates/includes/pixtron_portal/base.html" %}
+{% from "templates/includes/pixtron_portal/macros.html" import status_badge, progress_bar, serial_copy %}
+
+{% block portal_content %}
+{% set s = dashboard.summary %}
+{% set products = dashboard.products %}
+
+<!-- Welcome Header -->
+<section class="px-page-head">
+	<div>
+		<h1 class="px-page-h1">Welcome back, {{ portal.full_name }}</h1>
+		<p class="px-page-sub">Manage your Pixtron smart TVs, warranty coverage, installations, and service requests.</p>
+	</div>
+	<a href="{{ dashboard.primary_action.href }}" class="px-btn px-btn-primary">
+		<svg viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+		<span>{{ dashboard.primary_action.label }}</span>
+	</a>
+</section>
+
+<!-- 4 Refined KPI Cards with Icons -->
+<section class="px-kpi-grid" aria-label="Account summary metrics">
+	<div class="px-kpi">
+		<div>
+			<div class="px-kpi-label">Registered TVs</div>
+			<div class="px-kpi-value">{{ s.total_products }}</div>
+			<div class="px-kpi-hint">Linked to your email</div>
+		</div>
+		<span class="px-kpi-icon blue" aria-hidden="true">
+			<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"></rect><path d="M8 21h8"></path><path d="M12 17v4"></path></svg>
+		</span>
+	</div>
+
+	<div class="px-kpi">
+		<div>
+			<div class="px-kpi-label">Active Warranties</div>
+			<div class="px-kpi-value">{{ s.active_warranties }}</div>
+			<div class="px-kpi-hint {% if s.expiring_soon > 0 %}warn{% elif s.active_warranties > 0 %}good{% endif %}">
+				{% if s.expiring_soon > 0 %}{{ s.expiring_soon }} expiring in 30 days{% elif s.expired_warranties > 0 %}{{ s.expired_warranties }} expired{% else %}All coverage current{% endif %}
+			</div>
+		</div>
+		<span class="px-kpi-icon green" aria-hidden="true">
+			<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg>
+		</span>
+	</div>
+
+	<div class="px-kpi">
+		<div>
+			<div class="px-kpi-label">Pending Installs</div>
+			<div class="px-kpi-value">{{ s.pending_installations }}</div>
+			<div class="px-kpi-hint {% if s.pending_installations > 0 %}warn{% endif %}">
+				{% if s.pending_installations > 0 %}Awaiting completion{% else %}No pending requests{% endif %}
+			</div>
+		</div>
+		<span class="px-kpi-icon amber" aria-hidden="true">
+			<svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
+		</span>
+	</div>
+
+	<div class="px-kpi">
+		<div>
+			<div class="px-kpi-label">Open Claims</div>
+			<div class="px-kpi-value">{{ s.open_warranty_claims }}</div>
+			<div class="px-kpi-hint {% if s.open_warranty_claims > 0 %}danger{% endif %}">
+				{% if s.open_warranty_claims > 0 %}Action in progress{% else %}No open claims{% endif %}
+			</div>
+		</div>
+		<span class="px-kpi-icon rose" aria-hidden="true">
+			<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8M8 17h5"></path></svg>
+		</span>
+	</div>
+</section>
+
+{% if dashboard.upcoming_expirations %}
+<div class="px-alert-banner" role="status">
+	<svg viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+	<div>
+		<strong>{{ dashboard.upcoming_expirations | length }} warranty{% if dashboard.upcoming_expirations | length > 1 %} warranties{% endif %} expiring within 30 days:</strong>
+		{% for p in dashboard.upcoming_expirations %}{{ p.product_name }} ({{ p.serial_no }}, expires {{ p.warranty_expiry_date }}){% if not loop.last %}, {% endif %}{% endfor %}
+	</div>
+</div>
+{% endif %}
+
+<!-- Balanced Two-Column Desktop Layout -->
+<div class="px-dash-grid">
+	<!-- Left Column: Featured Product -->
+	<div class="px-dash-col">
+		{% if products %}
+		{% set first = products[0] %}
+		<section class="px-card px-featured" aria-label="Featured television">
+			<div class="px-media px-featured-media">
+				<img id="pxFeatImg" src="{{ first.image or '/assets/pixtron/images/pixtron-tv-dark.jpg' }}" alt="{{ first.product_name }}">
+			</div>
+
+			<div class="px-featured-body">
+				<div class="px-featured-head">
+					<div>
+						<h2 id="pxFeatModel" class="px-featured-model">{{ first.product_name }}</h2>
+						<span class="px-serial-row">
+							<code id="pxFeatSerialCode" class="px-serial-code">{{ first.serial_no }}</code>
+							<button id="pxFeatSerialBtn" type="button" class="px-icon-btn" data-copy-serial="{{ first.serial_no }}" aria-label="Copy serial number {{ first.serial_no }}" title="Copy serial number">
+								<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+							</button>
+						</span>
+					</div>
+					<span id="pxFeatBadge" class="px-badge px-badge-{{ first.warranty_color }}">{{ first.warranty_status }}</span>
+				</div>
+
+				<div class="px-featured-stats">
+					<div>
+						<div class="px-mini-label">Purchase date</div>
+						<div id="pxFeatPurchase" class="px-mini-val">{{ first.purchase_date or "—" }}</div>
+					</div>
+					<div>
+						<div class="px-mini-label">Installation</div>
+						<div id="pxFeatInstall" class="px-mini-val">{{ first.installation_status }}</div>
+					</div>
+					<div>
+						<div class="px-mini-label">Authorized dealer</div>
+						<div id="pxFeatDealer" class="px-mini-val">{{ first.dealer_name or "Pixtron Direct" }}</div>
+					</div>
+				</div>
+
+				<div class="px-warranty-box">
+					<div class="px-warranty-top">
+						<span id="pxFeatDays" class="px-warranty-days">
+							{% if first.remaining_days is not none %}
+								{% if first.remaining_days < 0 %}Expired {{ first.remaining_days | abs }}d ago
+								{% elif first.remaining_days == 0 %}Expires today
+								{% else %}{{ first.remaining_days }} days left{% endif %}
+							{% else %}Coverage pending{% endif %}
+						</span>
+						<span id="pxFeatExp" class="px-warranty-exp">
+							{% if first.warranty_expiry_date %}Expires {{ first.warranty_expiry_date }}{% else %}Not registered{% endif %}
+						</span>
+					</div>
+					{% if first.remaining_days is not none and first.warranty_duration_days %}
+						{% set rem_pct = ((first.remaining_days / first.warranty_duration_days) * 100) | round | int %}
+					{% elif first.remaining_days is not none and first.remaining_days < 0 %}
+						{% set rem_pct = 0 %}
+					{% else %}
+						{% set rem_pct = 100 - (first.progress_percent or 0) %}
+					{% endif %}
+					{% if rem_pct < 0 %}{% set rem_pct = 0 %}{% endif %}
+					{% if rem_pct > 100 %}{% set rem_pct = 100 %}{% endif %}
+					<div id="pxFeatProg" class="px-progress" role="progressbar" aria-valuenow="{{ rem_pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining warranty coverage">
+						<div id="pxFeatProgFill" class="px-progress-fill {{ first.warranty_color }}" style="width: {{ rem_pct }}%;"></div>
+					</div>
+				</div>
+
+				<div id="pxFeatActions" class="px-featured-actions">
+					<a id="pxFeatDetailsBtn" href="/pixtron-portal/product-details?serial_no={{ first.serial_no | urlencode }}" class="px-btn px-btn-primary">
+						<span>View Details</span>
+					</a>
+					{% if first.can_request_service %}
+					<a id="pxFeatSrBtn" href="/pixtron-portal/service-requests?serial_no={{ first.serial_no | urlencode }}" class="px-btn px-btn-secondary"><span>Raise Service Request</span></a>
+					{% endif %}
+					<a href="/pixtron-portal/warranty-tracking" class="px-btn px-btn-secondary">
+						<span>Warranty Tracking</span>
+					</a>
+					{% if first.can_register_warranty %}
+					<a id="pxFeatRegBtn" href="/register-warranty" class="px-btn px-btn-secondary"><span>Register Warranty</span></a>
+					{% endif %}
+					{% if first.can_request_installation %}
+					<a id="pxFeatInstBtn" href="/installation-request" class="px-btn px-btn-secondary"><span>Request Installation</span></a>
+					{% elif first.can_track_installation %}
+					<a id="pxFeatTrackBtn" href="/pixtron-portal/product-details?serial_no={{ first.serial_no | urlencode }}#installation" class="px-btn px-btn-secondary"><span>Track Installation</span></a>
+					{% endif %}
+					{% if first.can_request_service %}
+					<a id="pxFeatServiceBtn" href="/pixtron-portal/product-details?serial_no={{ first.serial_no | urlencode }}#service-history" class="px-btn px-btn-ghost"><span>View Service History</span></a>
+					{% endif %}
+				</div>
+			</div>
+
+			{% if products | length > 1 %}
+			<div class="px-tv-tabs" role="tablist" aria-label="Switch featured television">
+				{% for p in products %}
+				<button type="button" class="px-tv-tab {% if loop.first %}active{% endif %}" role="tab" aria-selected="{{ 'true' if loop.first else 'false' }}" data-idx="{{ loop.index0 }}">
+					<span>{{ p.product_name }}</span>
+					<span style="opacity: 0.72;">{{ p.serial_no }}</span>
+				</button>
+				{% endfor %}
+			</div>
+			<script id="pxFeaturedData" type="application/json">{{ products | tojson }}</script>
+			{% endif %}
+		</section>
+		{% else %}
+		<section class="px-card px-featured">
+			<div class="px-media px-featured-media">
+				<img src="/assets/pixtron/images/pixtron-tv-dark.jpg" alt="Pixtron Smart TV">
+			</div>
+			<div class="px-featured-body">
+				<h2 class="px-featured-model">Register your Pixtron TV</h2>
+				<p class="px-page-sub" style="margin-bottom: 20px;">Add your television serial number to unlock live warranty coverage, installation tracking, and after-sales support.</p>
+				<a href="/register-warranty" class="px-btn px-btn-primary">Register Warranty</a>
+			</div>
+		</section>
+		{% endif %}
+	</div>
+
+	<!-- Right Column: Quick Service Actions + Activity Timeline -->
+	<div class="px-dash-col">
+		<section class="px-card">
+			<div class="px-card-head" style="margin-bottom: 14px;">
+				<div>
+					<h2 class="px-card-title">Quick service actions</h2>
+					<p class="px-card-desc">Common self-service tasks for your products</p>
+				</div>
+			</div>
+
+			<div class="px-action-list">
+				{% if actions and actions.any_can_register_warranty %}
+				<a href="/register-warranty" class="px-action-row">
+					<span class="px-action-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg>
+					</span>
+					<span class="px-action-text">
+						<div class="px-action-title">Register Warranty</div>
+						<div class="px-action-desc">Activate coverage using your TV serial number</div>
+					</span>
+					<svg class="px-action-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+				</a>
+				{% endif %}
+
+				{% if actions and actions.any_can_request_installation %}
+				<a href="/installation-request" class="px-action-row">
+					<span class="px-action-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
+					</span>
+					<span class="px-action-text">
+						<div class="px-action-title">Request Installation</div>
+						<div class="px-action-desc">Book an authorized wall-mount or setup visit</div>
+					</span>
+					<svg class="px-action-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+				</a>
+				{% endif %}
+
+				{% if actions and actions.any_can_track_installation and actions.first_track_serial %}
+				<a href="/pixtron-portal/product-details?serial_no={{ actions.first_track_serial | urlencode }}#installation" class="px-action-row">
+					<span class="px-action-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 15"></polyline></svg>
+					</span>
+					<span class="px-action-text">
+						<div class="px-action-title">Track Installation</div>
+						<div class="px-action-desc">Check technician schedule and completion status</div>
+					</span>
+					<svg class="px-action-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+				</a>
+				{% endif %}
+
+				<a href="/pixtron-portal/warranty-tracking" class="px-action-row">
+					<span class="px-action-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+					</span>
+					<span class="px-action-text">
+						<div class="px-action-title">Warranty Tracking</div>
+						<div class="px-action-desc">Review expiry dates and service eligibility</div>
+					</span>
+					<svg class="px-action-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+				</a>
+
+				{% if products %}
+				<a href="/pixtron-portal/service-requests?serial_no={{ products[0].serial_no | urlencode }}" class="px-action-row">
+					<span class="px-action-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+					</span>
+					<span class="px-action-text">
+						<div class="px-action-title">Raise Service Request</div>
+						<div class="px-action-desc">Report a TV issue and attach an optional photo</div>
+					</span>
+					<svg class="px-action-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+				</a>
+				<a href="/pixtron-portal/product-details?serial_no={{ products[0].serial_no | urlencode }}#service-history" class="px-action-row">
+					<span class="px-action-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8M8 17h5"></path></svg>
+					</span>
+					<span class="px-action-text">
+						<div class="px-action-title">View Service History</div>
+						<div class="px-action-desc">Warranty claims and maintenance visits</div>
+					</span>
+					<svg class="px-action-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+				</a>
+				{% endif %}
+			</div>
+		</section>
+
+		<section class="px-card">
+			<div class="px-card-head">
+				<div>
+					<h2 class="px-card-title">Recent service activity</h2>
+					<p class="px-card-desc">Installations and warranty claims</p>
+				</div>
+				<a href="/pixtron-portal/my-products" class="px-btn px-btn-ghost px-btn-sm">All products</a>
+			</div>
+
+			{% if dashboard.recent_services %}
+			<ol class="px-timeline-list">
+				{% for item in dashboard.recent_services %}
+				{% set st = (item.status or "") | lower %}
+				{% set dot = "green" if st in ["completed", "closed", "fully completed"] else ("orange" if st in ["pending", "partially completed", "work in progress"] else ("red" if st in ["rejected", "cancelled"] else "blue")) %}
+				<li class="px-timeline-row">
+					<span class="px-tl-dot {{ dot }}" aria-hidden="true"></span>
+					<div class="px-tl-top">
+						<span class="px-tl-title">{{ item.type }}</span>
+						<span class="px-tl-date">{{ (item.date or "")[:10] or "Pending" }}</span>
+					</div>
+					<div class="px-tl-meta">
+						{{ status_badge(item.status) }}
+						<span>{{ item.id }}</span>
+						<a href="/pixtron-portal/product-details?serial_no={{ item.serial_no | urlencode }}">{{ item.serial_no }}</a>
+					</div>
+				</li>
+				{% endfor %}
+			</ol>
+			{% else %}
+			<div class="px-empty" style="padding: 20px 12px;">
+				<div class="px-empty-title">No recent activity</div>
+				<p style="margin-bottom: 0;">Your installation updates and service claims will appear here.</p>
+			</div>
+			{% endif %}
+		</section>
+	</div>
+</div>
+{% endblock %}

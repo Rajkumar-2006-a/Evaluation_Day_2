@@ -1,0 +1,50 @@
+{% macro status_badge(status, color="") %}
+{% set c = color %}
+{% if not c %}
+	{% set s = (status or "") | lower %}
+	{% if s in ["active", "completed", "closed", "fully completed", "under warranty"] %}
+		{% set c = "green" %}
+	{% elif s in ["expiring soon", "pending", "partially completed", "work in progress", "replacement needed"] %}
+		{% set c = "orange" %}
+	{% elif s in ["expired", "rejected", "cancelled", "out of warranty"] %}
+		{% set c = "red" %}
+	{% elif s in ["approved", "scheduled", "open", "registered"] %}
+		{% set c = "blue" %}
+	{% else %}
+		{% set c = "grey" %}
+	{% endif %}
+{% endif %}
+<span class="px-badge px-badge-{{ c }}">{{ status or "Unknown" }}</span>
+{% endmacro %}
+
+{% macro progress_bar(elapsed_percent, color="grey", remaining_days=None, duration_days=None) %}
+{% if remaining_days is not none and duration_days %}
+	{% set pct = ((remaining_days / duration_days) * 100) | round | int %}
+{% elif remaining_days is not none and remaining_days < 0 %}
+	{% set pct = 0 %}
+{% elif remaining_days is none and (elapsed_percent or 0) == 0 %}
+	{% set pct = 0 %}
+{% else %}
+	{% set pct = 100 - (elapsed_percent or 0) %}
+{% endif %}
+{% if pct < 0 %}{% set pct = 0 %}{% endif %}
+{% if pct > 100 %}{% set pct = 100 %}{% endif %}
+<div class="px-progress" role="progressbar" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining warranty coverage">
+	<div class="px-progress-fill {{ color }}" style="width: {{ pct }}%;"></div>
+</div>
+{% endmacro %}
+
+{% macro product_image(image, alt, extra_class="") %}
+<div class="px-media {{ extra_class }}">
+	<img src="{{ image or '/assets/pixtron/images/pixtron-tv-dark.jpg' }}" alt="{{ alt }}" loading="lazy">
+</div>
+{% endmacro %}
+
+{% macro serial_copy(serial_no) %}
+<span class="px-serial-row">
+	<code class="px-serial-code">{{ serial_no }}</code>
+	<button type="button" class="px-icon-btn" data-copy-serial="{{ serial_no }}" aria-label="Copy serial number {{ serial_no }}" title="Copy serial number">
+		<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+	</button>
+</span>
+{% endmacro %}

@@ -1,0 +1,305 @@
+{% extends "templates/includes/pixtron_admin/base.html" %}
+
+{% block admin_content %}
+{% set k = d.kpis %}
+{% set f = d.filters %}
+{% set fo = d.filter_options %}
+{% set rev_series = d.charts.monthly_revenue %}
+{% set max_rev = (rev_series | map(attribute='value') | max) if rev_series else 1 %}
+{% if max_rev <= 0 %}{% set max_rev = 1 %}{% endif %}
+{% set mfg_series = d.charts.mfg_vs_sales %}
+{% set max_ms = 1 %}
+{% for pt in mfg_series %}
+	{% if pt.manufactured > max_ms %}{% set max_ms = pt.manufactured %}{% endif %}
+	{% if pt.sold > max_ms %}{% set max_ms = pt.sold %}{% endif %}
+{% endfor %}
+
+<div class="pa-head">
+	<div>
+		<h1 class="pa-title">Executive Dashboard</h1>
+		<p class="pa-sub">Company revenue, manufacturing, inventory, dealer network, and after-sales health</p>
+	</div>
+	<div class="pa-actions">
+		<a href="/pixtron-portal/admin-reports" class="pa-btn pa-btn-secondary">Reports &amp; Exports</a>
+		<a href="/pixtron-portal/admin-traceability" class="pa-btn pa-btn-primary">Trace Serial</a>
+	</div>
+</div>
+
+<!-- Global Filters -->
+<form method="get" action="/pixtron-portal/admin-dashboard" class="pa-toolbar">
+	<select name="period" class="pa-select" aria-label="Date range">
+		<option value="all" {% if f.period == "all" %}selected{% endif %}>All Time</option>
+		<option value="today" {% if f.period == "today" %}selected{% endif %}>Today</option>
+		<option value="last_7_days" {% if f.period == "last_7_days" %}selected{% endif %}>Last 7 Days</option>
+		<option value="this_month" {% if f.period == "this_month" %}selected{% endif %}>This Month</option>
+		<option value="last_month" {% if f.period == "last_month" %}selected{% endif %}>Last Month</option>
+		<option value="this_quarter" {% if f.period == "this_quarter" %}selected{% endif %}>This Quarter</option>
+		<option value="this_fy" {% if f.period == "this_fy" %}selected{% endif %}>This Financial Year</option>
+		<option value="custom" {% if f.period == "custom" %}selected{% endif %}>Custom Range</option>
+	</select>
+	<input type="date" name="from_date" value="{{ f.from_date }}" class="pa-input" aria-label="From date">
+	<input type="date" name="to_date" value="{{ f.to_date }}" class="pa-input" aria-label="To date">
+	<select name="company" class="pa-select" aria-label="Company">
+		{% for c in fo.companies %}
+		<option value="{{ c }}" {% if f.company == c %}selected{% endif %}>{{ c }}</option>
+		{% endfor %}
+	</select>
+	<select name="warehouse" class="pa-select" aria-label="Warehouse">
+		<option value="">All warehouses</option>
+		{% for w in fo.warehouses %}
+		<option value="{{ w.name }}" {% if f.warehouse == w.name %}selected{% endif %}>{{ w.warehouse_name or w.name }}</option>
+		{% endfor %}
+	</select>
+	<select name="model" class="pa-select" aria-label="Product model">
+		<option value="">All TV models</option>
+		{% for m in fo.models %}
+		<option value="{{ m.name }}" {% if f.model == m.name %}selected{% endif %}>{{ m.item_name }}</option>
+		{% endfor %}
+	</select>
+	<button type="submit" class="pa-btn pa-btn-primary pa-btn-sm">Apply</button>
+	<a href="/pixtron-portal/admin-dashboard" class="pa-btn pa-btn-ghost pa-btn-sm">Reset</a>
+</form>
+
+<!-- 12 Drill-Down KPI Cards -->
+<section class="pa-kpi-grid-6" aria-label="Key business metrics">
+	<a href="/pixtron-portal/admin-sales" class="pa-kpi">
+		<div class="pa-kpi-label">Total Revenue</div>
+		<div class="pa-kpi-val">&#8377;{{ "{:,.0f}".format(k.total_revenue) }}</div>
+		<div class="pa-kpi-hint">Submitted Sales Invoices</div>
+	</a>
+	<a href="/pixtron-portal/admin-sales?period=this_month" class="pa-kpi">
+		<div class="pa-kpi-label">Monthly Revenue</div>
+		<div class="pa-kpi-val">&#8377;{{ "{:,.0f}".format(k.monthly_revenue) }}</div>
+		<div class="pa-kpi-hint">Current month (excl. dealer retail)</div>
+	</a>
+	<a href="/pixtron-portal/admin-manufacturing" class="pa-kpi">
+		<div class="pa-kpi-label">TVs Manufactured</div>
+		<div class="pa-kpi-val">{{ k.tvs_manufactured }}</div>
+		<div class="pa-kpi-hint">Submitted Work Orders</div>
+	</a>
+	<a href="/pixtron-portal/admin-sales" class="pa-kpi">
+		<div class="pa-kpi-label">TVs Sold (Pixtron)</div>
+		<div class="pa-kpi-val">{{ k.tvs_sold_pixtron }}</div>
+		<div class="pa-kpi-hint">Submitted Delivery Notes</div>
+	</a>
+	<a href="/pixtron-portal/admin-dealers" class="pa-kpi">
+		<div class="pa-kpi-label">Dealer Retail Sales</div>
+		<div class="pa-kpi-val">{{ k.dealer_retail_sales }}</div>
+		<div class="pa-kpi-hint">Separate: &#8377;{{ "{:,.0f}".format(k.dealer_retail_revenue) }}</div>
+	</a>
+	<a href="/pixtron-portal/admin-inventory?item_group=Products" class="pa-kpi">
+		<div class="pa-kpi-label">Available FG Stock</div>
+		<div class="pa-kpi-val">{{ k.available_fg }}</div>
+		<div class="pa-kpi-hint good">Company warehouses</div>
+	</a>
+	<a href="/pixtron-portal/admin-customers" class="pa-kpi">
+		<div class="pa-kpi-label">Total Customers</div>
+		<div class="pa-kpi-val">{{ k.total_customers }}</div>
+		<div class="pa-kpi-hint">End customers</div>
+	</a>
+	<a href="/pixtron-portal/admin-dealers" class="pa-kpi">
+		<div class="pa-kpi-label">Total Dealers</div>
+		<div class="pa-kpi-val">{{ k.total_dealers }}</div>
+		<div class="pa-kpi-hint">Active partner accounts</div>
+	</a>
+	<a href="/pixtron-portal/admin-warranty?status=Active" class="pa-kpi">
+		<div class="pa-kpi-label">Active Warranties</div>
+		<div class="pa-kpi-val">{{ k.active_warranties }}</div>
+		<div class="pa-kpi-hint warn">{{ k.expiring_30d }} expiring &le;30d</div>
+	</a>
+	<a href="/pixtron-portal/admin-installations?status=Pending" class="pa-kpi">
+		<div class="pa-kpi-label">Pending Installations</div>
+		<div class="pa-kpi-val">{{ k.pending_installations }}</div>
+		<div class="pa-kpi-hint {% if k.pending_installations > 0 %}warn{% endif %}">Open/Scheduled</div>
+	</a>
+	<a href="/pixtron-portal/admin-services" class="pa-kpi">
+		<div class="pa-kpi-label">Open Warranty Claims</div>
+		<div class="pa-kpi-val">{{ k.open_warranty_claims }}</div>
+		<div class="pa-kpi-hint {% if k.open_warranty_claims > 0 %}bad{% endif %}">Needs attention</div>
+	</a>
+	<a href="/pixtron-portal/admin-services" class="pa-kpi">
+		<div class="pa-kpi-label">Pending Service Visits</div>
+		<div class="pa-kpi-val">{{ k.pending_service_requests }}</div>
+		<div class="pa-kpi-hint {% if k.pending_service_requests > 0 %}warn{% endif %}">Partially completed</div>
+	</a>
+</section>
+
+<!-- Charts Row 1 -->
+<div class="pa-grid-2">
+	<section class="pa-card">
+		<div class="pa-card-head">
+			<div>
+				<h2 class="pa-card-title">Monthly Revenue Trend</h2>
+				<p class="pa-card-desc">Pixtron submitted Sales Invoices (last 6 months)</p>
+			</div>
+			<a href="/pixtron-portal/admin-sales" class="pa-btn pa-btn-ghost pa-btn-sm">Sales &rarr;</a>
+		</div>
+		<div class="pa-chart">
+			<svg viewBox="0 0 600 190" role="img" aria-label="Monthly revenue chart">
+				<line x1="28" y1="154" x2="582" y2="154" stroke="var(--pa-border-strong)" stroke-width="1"></line>
+				{% for pt in rev_series %}
+				{% set bx = 42 + (loop.index0 * 90) %}
+				{% set bh = ((pt.value / max_rev) * 118) | round | int %}
+				<rect x="{{ bx }}" y="{{ 154 - (bh if pt.value > 0 else 3) }}" width="46" height="{{ bh if pt.value > 0 else 3 }}" rx="3" fill="{{ 'var(--pa-accent)' if pt.value > 0 else 'var(--pa-border)' }}"></rect>
+				<text x="{{ bx + 23 }}" y="{{ (146 - bh) if pt.value > 0 else 144 }}" text-anchor="middle" fill="var(--pa-ink-2)" font-size="10" font-family="JetBrains Mono, monospace">{% if pt.value >= 100000 %}{{ "%.1fL"|format(pt.value/100000) }}{% elif pt.value > 0 %}{{ "%.0fK"|format(pt.value/1000) }}{% else %}0{% endif %}</text>
+				<text x="{{ bx + 23 }}" y="174" text-anchor="middle" fill="var(--pa-muted)" font-size="11">{{ pt.label.split(' ')[0] }}</text>
+				{% endfor %}
+			</svg>
+		</div>
+	</section>
+
+	<section class="pa-card">
+		<div class="pa-card-head">
+			<div>
+				<h2 class="pa-card-title">Manufacturing vs Sales</h2>
+				<p class="pa-card-desc">Produced TVs (Work Orders) vs Delivered TVs (Delivery Notes)</p>
+			</div>
+			<span class="pa-badge pa-badge-blue">Blue: Mfg · Green: Sold</span>
+		</div>
+		<div class="pa-chart">
+			<svg viewBox="0 0 600 190" role="img" aria-label="Manufacturing versus sales chart">
+				<line x1="28" y1="154" x2="582" y2="154" stroke="var(--pa-border-strong)" stroke-width="1"></line>
+				{% for pt in mfg_series %}
+				{% set bx = 42 + (loop.index0 * 90) %}
+				{% set h1 = ((pt.manufactured / max_ms) * 116) | round | int %}
+				{% set h2 = ((pt.sold / max_ms) * 116) | round | int %}
+				<rect x="{{ bx }}" y="{{ 154 - (h1 if pt.manufactured > 0 else 3) }}" width="20" height="{{ h1 if pt.manufactured > 0 else 3 }}" rx="2" fill="{{ 'var(--pa-accent)' if pt.manufactured > 0 else 'var(--pa-border)' }}"></rect>
+				<rect x="{{ bx + 24 }}" y="{{ 154 - (h2 if pt.sold > 0 else 3) }}" width="20" height="{{ h2 if pt.sold > 0 else 3 }}" rx="2" fill="{{ 'var(--pa-green)' if pt.sold > 0 else 'var(--pa-border)' }}"></rect>
+				<text x="{{ bx + 22 }}" y="174" text-anchor="middle" fill="var(--pa-muted)" font-size="11">{{ pt.label.split(' ')[0] }}</text>
+				{% endfor %}
+			</svg>
+		</div>
+	</section>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="pa-grid-3">
+	<section class="pa-card">
+		<h2 class="pa-card-title" style="margin-bottom:12px;">Top-Performing Dealers</h2>
+		{% set max_dl = (d.top_dealers | map(attribute='revenue') | max) if d.top_dealers else 1 %}
+		{% if d.top_dealers %}
+		<div class="pa-bar-list">
+			{% for dl in d.top_dealers %}
+			<div>
+				<div class="pa-bar-top"><span>{{ dl.dealer }}</span><span class="pa-mono">&#8377;{{ "{:,.0f}".format(dl.revenue) }}</span></div>
+				<div class="pa-bar"><div class="pa-bar-fill" style="width:{{ ((dl.revenue / (max_dl or 1)) * 100) | round | int }}%;"></div></div>
+			</div>
+			{% endfor %}
+		</div>
+		{% else %}<div class="pa-empty">No dealer invoices yet.</div>{% endif %}
+	</section>
+
+	<section class="pa-card">
+		<h2 class="pa-card-title" style="margin-bottom:12px;">Warranty Status Distribution</h2>
+		{% set w_tot = (d.charts.warranty_dist | map(attribute='value') | sum) or 1 %}
+		<div class="pa-bar-list">
+			{% for w in d.charts.warranty_dist %}
+			<div>
+				<div class="pa-bar-top"><span>{{ w.label }}</span><span class="pa-mono">{{ w.value }}</span></div>
+				<div class="pa-bar"><div class="pa-bar-fill {{ w.color }}" style="width:{{ ((w.value / w_tot) * 100) | round | int }}%;"></div></div>
+			</div>
+			{% endfor %}
+		</div>
+	</section>
+
+	<section class="pa-card">
+		<h2 class="pa-card-title" style="margin-bottom:12px;">Inventory Distribution</h2>
+		{% set max_inv = (d.charts.inv_dist | map(attribute='value') | max) if d.charts.inv_dist else 1 %}
+		{% if d.charts.inv_dist %}
+		<div class="pa-bar-list">
+			{% for ig in d.charts.inv_dist %}
+			<div>
+				<div class="pa-bar-top"><span>{{ ig.item_group }}</span><span class="pa-mono">{{ "{:,.0f}".format(ig.qty) }} qty · &#8377;{{ "{:,.0f}".format(ig.value) }}</span></div>
+				<div class="pa-bar"><div class="pa-bar-fill green" style="width:{{ ((ig.value / (max_inv or 1)) * 100) | round | int }}%;"></div></div>
+			</div>
+			{% endfor %}
+		</div>
+		{% else %}<div class="pa-empty">No inventory valuation data.</div>{% endif %}
+	</section>
+</div>
+
+<!-- Operational Row -->
+<div class="pa-grid-2">
+	<section class="pa-card pa-card-flush">
+		<div class="pa-card-head" style="padding:16px 20px 0;">
+			<div><h2 class="pa-card-title">Recent Sales Invoices</h2><p class="pa-card-desc">Latest Pixtron accounting invoices</p></div>
+			<a href="/pixtron-portal/admin-sales" class="pa-btn pa-btn-ghost pa-btn-sm">All sales</a>
+		</div>
+		<div class="pa-table-wrap" style="margin-top:10px;">
+			<table class="pa-table">
+				<thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Total</th><th>Status</th></tr></thead>
+				<tbody>
+					{% for s in d.recent_sales %}
+					<tr>
+						<td><a href="/app/sales-invoice/{{ s.name | urlencode }}" class="pa-mono">{{ s.name }}</a></td>
+						<td>{{ s.customer }}</td>
+						<td>{{ s.posting_date }}</td>
+						<td class="pa-mono">&#8377;{{ "{:,.0f}".format(s.base_grand_total) }}</td>
+						<td><span class="pa-badge pa-badge-{{ 'green' if s.status == 'Paid' else 'orange' }}">{{ s.status }}</span></td>
+					</tr>
+					{% else %}<tr><td colspan="5" class="pa-empty">No sales invoices found.</td></tr>{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</section>
+
+	<section class="pa-card">
+		<div class="pa-card-head">
+			<div><h2 class="pa-card-title">Pending Approvals &amp; Alerts</h2><p class="pa-card-desc">Items awaiting admin review</p></div>
+			<a href="/pixtron-portal/admin-notifications" class="pa-btn pa-btn-ghost pa-btn-sm">Notification center</a>
+		</div>
+		<div class="pa-bar-list">
+			{% for pa in d.pending_approvals %}
+			<a href="{{ pa.href }}" style="display:flex; justify-content:space-between; align-items:center; padding:9px 12px; border:1px solid var(--pa-border); border-radius:6px;">
+				<span style="font-weight:500;">{{ pa.label }}</span>
+				<span class="pa-badge pa-badge-{{ 'orange' if pa.count > 0 else 'green' }}">{{ pa.count }}</span>
+			</a>
+			{% endfor %}
+		</div>
+	</section>
+</div>
+
+<div class="pa-grid-3">
+	<section class="pa-card">
+		<h2 class="pa-card-title" style="margin-bottom:10px;">Low-Stock Alerts</h2>
+		{% if d.low_stock_alerts %}
+		<div class="pa-bar-list">
+			{% for ls in d.low_stock_alerts %}
+			<a href="/pixtron-portal/admin-inventory?search={{ ls.item_code | urlencode }}" style="display:flex; justify-content:space-between; font-size:12.5px; border-bottom:1px solid var(--pa-border); padding-bottom:6px;">
+				<span>{{ ls.item_name }}<br><small style="color:var(--pa-muted);">{{ ls.warehouse }}</small></span>
+				<span class="pa-badge pa-badge-{{ 'red' if ls.actual_qty <= 0 else 'orange' }}">{{ "{:g}".format(ls.actual_qty) }}</span>
+			</a>
+			{% endfor %}
+		</div>
+		{% else %}<div class="pa-empty">No low-stock items (&le;10).</div>{% endif %}
+	</section>
+
+	<section class="pa-card">
+		<h2 class="pa-card-title" style="margin-bottom:10px;">Recent Warranties</h2>
+		{% if d.recent_warranties %}
+		<div class="pa-bar-list">
+			{% for w in d.recent_warranties %}
+			<a href="/pixtron-portal/admin-traceability?serial_no={{ w.serial_no | urlencode }}" style="display:flex; justify-content:space-between; font-size:12.5px; border-bottom:1px solid var(--pa-border); padding-bottom:6px;">
+				<span>{{ w.enter_your_name }}<br><small class="pa-mono" style="color:var(--pa-muted);">{{ w.serial_no }}</small></span>
+				<span style="color:var(--pa-muted); font-size:11.5px;">{{ w.purchase_date or "—" }}</span>
+			</a>
+			{% endfor %}
+		</div>
+		{% else %}<div class="pa-empty">No warranties registered yet.</div>{% endif %}
+	</section>
+
+	<section class="pa-card">
+		<h2 class="pa-card-title" style="margin-bottom:10px;">Frequently Reported Issues</h2>
+		{% if d.frequent_complaints %}
+		<div class="pa-bar-list">
+			{% for fc in d.frequent_complaints %}
+			<div style="display:flex; justify-content:space-between; font-size:12.5px; border-bottom:1px solid var(--pa-border); padding-bottom:6px;">
+				<span style="text-transform:capitalize;">{{ fc.issue }}</span>
+				<span class="pa-badge pa-badge-red">{{ fc.count }}</span>
+			</div>
+			{% endfor %}
+		</div>
+		{% else %}<div class="pa-empty">No complaints recorded.</div>{% endif %}
+	</section>
+</div>
+{% endblock %}

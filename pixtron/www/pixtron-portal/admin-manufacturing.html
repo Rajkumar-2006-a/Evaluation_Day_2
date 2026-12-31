@@ -1,0 +1,125 @@
+{% extends "templates/includes/pixtron_admin/base.html" %}
+
+{% block admin_content %}
+{% set s = m.summary %}
+<div class="pa-head">
+	<div>
+		<h1 class="pa-title">Manufacturing Management</h1>
+		<p class="pa-sub">Work Orders, Stock Entries, BOMs, Job Cards, Quality Inspections, and Workstations</p>
+	</div>
+	<div class="pa-actions">
+		<a href="/app/work-order" class="pa-btn pa-btn-secondary">Open Work Orders</a>
+		<a href="/app/bom" class="pa-btn pa-btn-secondary">Open BOMs</a>
+	</div>
+</div>
+
+<section class="pa-kpi-grid-6">
+	<div class="pa-kpi"><div class="pa-kpi-label">TVs Manufactured</div><div class="pa-kpi-val">{{ s.total_manufactured }}</div><div class="pa-kpi-hint">Submitted Work Orders</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Completed WOs</div><div class="pa-kpi-val">{{ s.completed_wos }}</div><div class="pa-kpi-hint good">of {{ s.work_orders }} total</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">In Process</div><div class="pa-kpi-val">{{ s.wip_wos }}</div><div class="pa-kpi-hint">Active floor orders</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Pending WOs</div><div class="pa-kpi-val">{{ s.pending_wos }}</div><div class="pa-kpi-hint">Not started</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Mfg Cost</div><div class="pa-kpi-val">&#8377;{{ "{:,.0f}".format(s.manufacturing_cost) }}</div><div class="pa-kpi-hint">Manufacture entries</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Quality Rejections</div><div class="pa-kpi-val">{{ s.rejected_qi }}</div><div class="pa-kpi-hint">{{ s.quality_inspections }} inspections</div></div>
+</section>
+
+<div class="pa-grid-2">
+	<section class="pa-card pa-card-flush">
+		<div class="pa-card-head" style="padding:16px 20px 0;"><h2 class="pa-card-title">Work Orders</h2></div>
+		<div class="pa-table-wrap" style="margin-top:10px;">
+			<table class="pa-table">
+				<thead><tr><th>ID</th><th>Model</th><th>BOM</th><th>Produced</th><th>Status</th></tr></thead>
+				<tbody>
+					{% for w in m.work_orders %}
+					<tr>
+						<td><a href="/app/work-order/{{ w.name | urlencode }}" class="pa-mono">{{ w.name }}</a></td>
+						<td>{{ w.item_name or w.production_item }}</td>
+						<td class="pa-mono">{{ w.bom_no or "—" }}</td>
+						<td class="pa-mono">{{ "{:g}".format(w.produced_qty) }} / {{ "{:g}".format(w.qty) }}</td>
+						<td><span class="pa-badge pa-badge-{{ 'green' if w.status == 'Completed' else 'orange' }}">{{ w.status }}</span></td>
+					</tr>
+					{% else %}<tr><td colspan="5" class="pa-empty">No submitted Work Orders.</td></tr>{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</section>
+
+	<section class="pa-card pa-card-flush">
+		<div class="pa-card-head" style="padding:16px 20px 0;"><h2 class="pa-card-title">Manufacturing Stock Entries</h2></div>
+		<div class="pa-table-wrap" style="margin-top:10px;">
+			<table class="pa-table">
+				<thead><tr><th>Entry</th><th>Purpose</th><th>Date</th><th>Value</th></tr></thead>
+				<tbody>
+					{% for se in m.stock_entries %}
+					<tr>
+						<td><a href="/app/stock-entry/{{ se.name | urlencode }}" class="pa-mono">{{ se.name }}</a></td>
+						<td>{{ se.purpose }}</td>
+						<td>{{ se.posting_date }}</td>
+						<td class="pa-mono">&#8377;{{ "{:,.0f}".format(se.total_outgoing_value) }}</td>
+					</tr>
+					{% else %}<tr><td colspan="4" class="pa-empty">No manufacturing entries.</td></tr>{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</section>
+</div>
+
+<div class="pa-grid-2">
+	<section class="pa-card pa-card-flush">
+		<div class="pa-card-head" style="padding:16px 20px 0;"><h2 class="pa-card-title">Raw Material Consumption</h2></div>
+		<div class="pa-table-wrap" style="margin-top:10px;">
+			<table class="pa-table">
+				<thead><tr><th>Component</th><th>Qty Consumed</th><th>Amount</th></tr></thead>
+				<tbody>
+					{% for rm in m.rm_consumption %}
+					<tr>
+						<td>{{ rm.item_name }} <span class="pa-mono" style="color:var(--pa-muted);">{{ rm.item_code }}</span></td>
+						<td class="pa-mono">{{ "{:g}".format(rm.qty) }} {{ rm.uom }}</td>
+						<td class="pa-mono">&#8377;{{ "{:,.0f}".format(rm.amount) }}</td>
+					</tr>
+					{% else %}<tr><td colspan="3" class="pa-empty">No component consumption recorded.</td></tr>{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</section>
+
+	<section class="pa-card pa-card-flush">
+		<div class="pa-card-head" style="padding:16px 20px 0;"><h2 class="pa-card-title">Job Cards &amp; Workstations</h2></div>
+		<div class="pa-table-wrap" style="margin-top:10px;">
+			<table class="pa-table">
+				<thead><tr><th>Job Card</th><th>Operation</th><th>Workstation</th><th>Completed</th><th>Status</th></tr></thead>
+				<tbody>
+					{% for jc in m.job_cards %}
+					<tr>
+						<td><a href="/app/job-card/{{ jc.name | urlencode }}" class="pa-mono">{{ jc.name }}</a></td>
+						<td>{{ jc.operation }}</td>
+						<td>{{ jc.workstation }}</td>
+						<td class="pa-mono">{{ "{:g}".format(jc.total_completed_qty or 0) }}</td>
+						<td><span class="pa-badge pa-badge-{{ 'green' if jc.status == 'Completed' else 'blue' }}">{{ jc.status }}</span></td>
+					</tr>
+					{% else %}<tr><td colspan="5" class="pa-empty">No Job Cards recorded.</td></tr>{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</section>
+</div>
+
+<section class="pa-card pa-card-flush">
+	<div class="pa-card-head" style="padding:16px 20px 0;"><h2 class="pa-card-title">Active BOMs</h2></div>
+	<div class="pa-table-wrap" style="margin-top:10px;">
+		<table class="pa-table">
+			<thead><tr><th>BOM</th><th>Item</th><th>Qty</th><th>Total Cost</th><th>Default</th></tr></thead>
+			<tbody>
+				{% for b in m.boms %}
+				<tr>
+					<td><a href="/app/bom/{{ b.name | urlencode }}" class="pa-mono">{{ b.name }}</a></td>
+					<td>{{ b.item_name or b.item }}</td>
+					<td class="pa-mono">{{ "{:g}".format(b.quantity) }}</td>
+					<td class="pa-mono">&#8377;{{ "{:,.0f}".format(b.total_cost) }}</td>
+					<td>{{ "Yes" if b.is_default else "No" }}</td>
+				</tr>
+				{% else %}<tr><td colspan="5" class="pa-empty">No active BOMs.</td></tr>{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</section>
+{% endblock %}

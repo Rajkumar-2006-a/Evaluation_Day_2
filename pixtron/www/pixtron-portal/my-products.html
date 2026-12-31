@@ -1,0 +1,287 @@
+{% extends "templates/includes/pixtron_portal/base.html" %}
+{% from "templates/includes/pixtron_portal/macros.html" import status_badge, progress_bar, product_image, serial_copy %}
+
+{% block portal_content %}
+<section class="px-page-head">
+	<div>
+		<h1 class="px-page-h1">My Products</h1>
+		<p class="px-page-sub">View every Pixtron television registered to your account, its warranty status, and installation progress.</p>
+	</div>
+	{% if actions and actions.any_can_register_warranty %}
+	<a href="/register-warranty" class="px-btn px-btn-primary">
+		<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+		<span>Register Warranty</span>
+	</a>
+	{% endif %}
+</section>
+
+<!-- Compact Search & Filter Toolbar -->
+<div class="px-toolbar">
+	<div class="px-search-wrap">
+		<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+		<input id="pxProductSearch" type="search" class="px-input" placeholder="Search model or serial..." value="{{ filters.search | e }}">
+	</div>
+	<select id="pxWarrantyFilter" class="px-select" aria-label="Filter by warranty status">
+		<option value="">All statuses</option>
+		{% for st in ["Active", "Expiring Soon", "Expired", "Not Registered", "Unknown"] %}
+		<option value="{{ st }}" {% if filters.warranty_status == st %}selected{% endif %}>{{ st }}</option>
+		{% endfor %}
+	</select>
+	<select id="pxSortBy" class="px-select" aria-label="Sort products">
+		<option value="warranty_expiry_asc" {% if filters.sort_by == "warranty_expiry_asc" %}selected{% endif %}>Expiry: Soonest</option>
+		<option value="remaining_desc" {% if filters.sort_by == "remaining_desc" %}selected{% endif %}>Remaining: Most</option>
+		<option value="purchase_desc" {% if filters.sort_by == "purchase_desc" %}selected{% endif %}>Purchase: Newest</option>
+		<option value="name_asc" {% if filters.sort_by == "name_asc" %}selected{% endif %}>Name: A–Z</option>
+	</select>
+	<span id="pxProductsMeta" class="px-result-count">{{ products.total }} product{% if products.total != 1 %}s{% endif %}</span>
+</div>
+
+<div id="pxProductsContainer">
+	{% if products["items"] | length == 1 and not filters.search and not filters.warranty_status %}
+	<!-- Single-TV Full-Width 3-Column Horizontal Card -->
+	{% set p = products["items"][0] %}
+	<article class="px-single-product">
+		<!-- Left: Large Image + Product Info -->
+		<div class="px-single-left">
+			{{ product_image(p.image, p.product_name) }}
+			<div style="min-width: 0;">
+				<h2 class="px-featured-model" style="margin-bottom: 4px;">{{ p.product_name }}</h2>
+				<div class="px-product-code" style="margin-bottom: 12px;">Model {{ p.item_code }}</div>
+				{{ serial_copy(p.serial_no) }}
+			</div>
+		</div>
+
+		<!-- Middle: Warranty Details, Dates & Remaining Progress Bar -->
+		<div class="px-single-middle">
+			<div class="px-warranty-top" style="margin-bottom: 0;">
+				<span class="px-warranty-days">
+					{% if p.remaining_days is not none %}
+						{% if p.remaining_days < 0 %}Expired {{ p.remaining_days | abs }}d ago
+						{% elif p.remaining_days == 0 %}Expires today
+						{% else %}{{ p.remaining_days }} days remaining{% endif %}
+					{% else %}Dates unavailable{% endif %}
+				</span>
+				<span class="px-warranty-exp">{{ (p.warranty_duration_days ~ " days total") if p.warranty_duration_days else "" }}</span>
+			</div>
+			{{ progress_bar(p.progress_percent, p.warranty_color, p.remaining_days, p.warranty_duration_days) }}
+			<div class="px-spec-grid" style="border-top: none; padding-top: 4px;">
+				<div>
+					<div class="px-mini-label">Purchase date</div>
+					<div class="px-mini-val">{{ p.purchase_date or "—" }}</div>
+				</div>
+				<div>
+					<div class="px-mini-label">Expiry date</div>
+					<div class="px-mini-val">{{ p.warranty_expiry_date or "—" }}</div>
+				</div>
+				<div>
+					<div class="px-mini-label">Installation</div>
+					<div class="px-mini-val">{{ p.installation_status }}</div>
+				</div>
+				<div>
+					<div class="px-mini-label">Dealer</div>
+					<div class="px-mini-val">{{ p.dealer_name or "Pixtron Direct" }}</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Right: Status & Actions -->
+		<div class="px-single-right">
+			{{ status_badge(p.warranty_status, p.warranty_color) }}
+			<a href="/pixtron-portal/product-details?serial_no={{ p.serial_no | urlencode }}" class="px-btn px-btn-primary">View Details</a>
+			<a href="/pixtron-portal/warranty-tracking" class="px-btn px-btn-secondary">Warranty Tracking</a>
+			{% if p.can_register_warranty %}
+			<a href="/register-warranty" class="px-btn px-btn-secondary">Register Warranty</a>
+			{% endif %}
+			{% if p.can_request_installation %}
+			<a href="/installation-request" class="px-btn px-btn-secondary">Request Installation</a>
+			{% elif p.can_track_installation %}
+			<a href="/pixtron-portal/product-details?serial_no={{ p.serial_no | urlencode }}#installation" class="px-btn px-btn-secondary">Track Installation</a>
+			{% endif %}
+			{% if p.can_request_service %}
+			<a href="/pixtron-portal/product-details?serial_no={{ p.serial_no | urlencode }}#service-history" class="px-btn px-btn-ghost">View Service History</a>
+			{% endif %}
+		</div>
+	</article>
+
+	{% elif products["items"] %}
+	<!-- Dynamic Multi-Product Grid (2 / 3 / 4+) -->
+	<div class="px-product-grid" data-count="{{ products['items'] | length }}">
+		{% for p in products["items"] %}
+		<article class="px-product-card">
+			{{ product_image(p.image, p.product_name) }}
+			<div class="px-product-body">
+				<div class="px-product-head">
+					<div>
+						<h2 class="px-product-name">{{ p.product_name }}</h2>
+						<div class="px-product-code">{{ p.item_code }}</div>
+					</div>
+					{{ status_badge(p.warranty_status, p.warranty_color) }}
+				</div>
+
+				{{ serial_copy(p.serial_no) }}
+
+				<div class="px-spec-grid">
+					<div>
+						<div class="px-mini-label">Purchase date</div>
+						<div class="px-mini-val">{{ p.purchase_date or "—" }}</div>
+					</div>
+					<div>
+						<div class="px-mini-label">Expiry date</div>
+						<div class="px-mini-val">{{ p.warranty_expiry_date or "—" }}</div>
+					</div>
+					<div>
+						<div class="px-mini-label">Installation</div>
+						<div class="px-mini-val">{{ p.installation_status }}</div>
+					</div>
+					<div>
+						<div class="px-mini-label">Dealer</div>
+						<div class="px-mini-val">{{ p.dealer_name or "Pixtron Direct" }}</div>
+					</div>
+				</div>
+
+				<div>
+					<div class="px-warranty-top" style="margin-bottom: 6px;">
+						<span style="font-size: 12.5px; color: var(--px-ink-muted);">Warranty remaining</span>
+						<span style="font-size: 12.5px; font-weight: 600; color: var(--px-ink);">
+							{% if p.remaining_days is not none %}
+								{% if p.remaining_days < 0 %}Expired {{ p.remaining_days | abs }}d ago
+								{% elif p.remaining_days == 0 %}Today
+								{% else %}{{ p.remaining_days }}d left{% endif %}
+							{% else %}—{% endif %}
+						</span>
+					</div>
+					{{ progress_bar(p.progress_percent, p.warranty_color, p.remaining_days, p.warranty_duration_days) }}
+				</div>
+
+				<div class="px-product-foot">
+					{% if p.can_register_warranty %}
+					<a href="/register-warranty" class="px-btn px-btn-ghost px-btn-sm">Register Warranty</a>
+					{% elif p.can_request_installation %}
+					<a href="/installation-request" class="px-btn px-btn-ghost px-btn-sm">Request Installation</a>
+					{% elif p.can_track_installation %}
+					<a href="/pixtron-portal/product-details?serial_no={{ p.serial_no | urlencode }}#installation" class="px-btn px-btn-ghost px-btn-sm">Track Installation</a>
+					{% elif p.can_request_service %}
+					<a href="/pixtron-portal/product-details?serial_no={{ p.serial_no | urlencode }}#service-history" class="px-btn px-btn-ghost px-btn-sm">View Service History</a>
+					{% endif %}
+					<a href="/pixtron-portal/product-details?serial_no={{ p.serial_no | urlencode }}" class="px-btn px-btn-primary px-btn-sm">View Details</a>
+				</div>
+			</div>
+		</article>
+		{% endfor %}
+	</div>
+	{% else %}
+	<div class="px-card px-empty">
+		<div class="px-empty-icon" aria-hidden="true">
+			<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2" y="4" width="20" height="13" rx="2"></rect><path d="M8 21h8"></path><path d="M12 17v4"></path></svg>
+		</div>
+		<div class="px-empty-title">No products registered yet</div>
+		<p>Register your Pixtron television to track warranty status, installations, and service history.</p>
+		<a href="/register-warranty" class="px-btn px-btn-primary">Register Warranty</a>
+	</div>
+	{% endif %}
+</div>
+
+<div id="pxPagination" class="px-pagination"></div>
+
+{% if products.total > 0 and actions and actions.all_warranties_registered %}
+<div style="margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--px-border); font-size: 13.5px; color: var(--px-ink-muted); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+	<span>Purchased another Pixtron TV that isn't listed here yet?</span>
+	<a href="/register-warranty" class="px-btn px-btn-ghost px-btn-sm">Add a new product</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block portal_scripts %}
+<script>
+(function () {
+	const searchEl = document.getElementById("pxProductSearch");
+	const filterEl = document.getElementById("pxWarrantyFilter");
+	const sortEl = document.getElementById("pxSortBy");
+	const container = document.getElementById("pxProductsContainer");
+	const metaEl = document.getElementById("pxProductsMeta");
+	const paginationEl = document.getElementById("pxPagination");
+	let timer = null;
+
+	function renderSkeleton() {
+		container.innerHTML = '<div class="px-product-grid"><div class="px-card"><div class="px-skeleton" style="height:220px;"></div></div><div class="px-card"><div class="px-skeleton" style="height:220px;"></div></div></div>';
+	}
+
+	function renderResults(data) {
+		metaEl.textContent = data.total + " product" + (data.total === 1 ? "" : "s");
+		if (!data.items.length) {
+			container.innerHTML = '<div class="px-card px-empty"><div class="px-empty-title">No matching products</div><p>Try adjusting your search or warranty status filter.</p><a href="/register-warranty" class="px-btn px-btn-secondary">Register Warranty</a></div>';
+			paginationEl.innerHTML = "";
+			return;
+		}
+		const P = window.PixtronPortal;
+		let html = '<div class="px-product-grid" data-count="' + data.items.length + '">';
+		data.items.forEach(function (p) {
+			const url = "/pixtron-portal/product-details?serial_no=" + encodeURIComponent(p.serial_no);
+			html += '<article class="px-product-card">' +
+				P.renderMedia(p) +
+				'<div class="px-product-body">' +
+				'<div class="px-product-head">' +
+				'<div><h2 class="px-product-name">' + P.escapeHtml(p.product_name) + '</h2><div class="px-product-code">' + P.escapeHtml(p.item_code) + "</div></div>" +
+				P.renderBadge(p.warranty_status) +
+				"</div>" +
+				P.renderCopySerial(p.serial_no) +
+				'<div class="px-spec-grid">' +
+				'<div><div class="px-mini-label">Purchase date</div><div class="px-mini-val">' + P.formatDate(p.purchase_date) + "</div></div>" +
+				'<div><div class="px-mini-label">Expiry date</div><div class="px-mini-val">' + P.formatDate(p.warranty_expiry_date) + "</div></div>" +
+				'<div><div class="px-mini-label">Installation</div><div class="px-mini-val">' + P.escapeHtml(p.installation_status) + "</div></div>" +
+				'<div><div class="px-mini-label">Dealer</div><div class="px-mini-val">' + P.escapeHtml(p.dealer_name || "Pixtron Direct") + "</div></div>" +
+				"</div>" +
+				'<div><div class="px-warranty-top" style="margin-bottom:6px;"><span style="font-size:12.5px;color:var(--px-ink-muted);">Warranty remaining</span><span style="font-size:12.5px;font-weight:600;color:var(--px-ink);">' + P.remainingText(p.remaining_days) + "</span></div>" +
+				P.renderProgress(p.progress_percent, p.warranty_color, p.remaining_days, p.warranty_duration_days) + "</div>" +
+			let secondaryBtn = "";
+			if (p.can_register_warranty) {
+				secondaryBtn = '<a href="/register-warranty" class="px-btn px-btn-ghost px-btn-sm">Register Warranty</a>';
+			} else if (p.can_request_installation) {
+				secondaryBtn = '<a href="/installation-request" class="px-btn px-btn-ghost px-btn-sm">Request Installation</a>';
+			} else if (p.can_track_installation) {
+				secondaryBtn = '<a href="' + url + '#installation" class="px-btn px-btn-ghost px-btn-sm">Track Installation</a>';
+			} else if (p.can_request_service) {
+				secondaryBtn = '<a href="' + url + '#service-history" class="px-btn px-btn-ghost px-btn-sm">View Service History</a>';
+			}
+			html += '<div class="px-product-foot">' + secondaryBtn + '<a href="' + url + '" class="px-btn px-btn-primary px-btn-sm">View Details</a></div>' +
+				"</div></article>";
+		});
+		html += "</div>";
+		container.innerHTML = html;
+
+		if (data.total_pages > 1) {
+			let pHtml = "";
+			if (data.page > 1) pHtml += '<button class="px-btn px-btn-secondary px-btn-sm" data-page="' + (data.page - 1) + '">Previous</button>';
+			pHtml += '<span style="font-size:13px;color:var(--px-ink-muted);">Page ' + data.page + " of " + data.total_pages + "</span>";
+			if (data.page < data.total_pages) pHtml += '<button class="px-btn px-btn-secondary px-btn-sm" data-page="' + (data.page + 1) + '">Next</button>';
+			paginationEl.innerHTML = pHtml;
+			paginationEl.querySelectorAll("[data-page]").forEach(function (btn) {
+				btn.addEventListener("click", function () { load(Number(btn.getAttribute("data-page"))); });
+			});
+		} else {
+			paginationEl.innerHTML = "";
+		}
+	}
+
+	function load(page) {
+		renderSkeleton();
+		window.PixtronPortal.call("pixtron.portal.api.get_my_products", {
+			search: searchEl.value.trim(),
+			warranty_status: filterEl.value,
+			sort_by: sortEl.value,
+			page: page || 1,
+			page_size: 12,
+		}).then(renderResults).catch(function () {
+			container.innerHTML = '<div class="px-card px-empty"><div class="px-empty-title">Unable to load products</div><p style="margin-bottom:0;">Please refresh and try again.</p></div>';
+		});
+	}
+
+	filterEl.addEventListener("change", function () { load(1); });
+	sortEl.addEventListener("change", function () { load(1); });
+	searchEl.addEventListener("input", function () {
+		clearTimeout(timer);
+		timer = setTimeout(function () { load(1); }, 250);
+	});
+})();
+</script>
+{% endblock %}

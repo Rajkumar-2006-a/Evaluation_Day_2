@@ -1,0 +1,169 @@
+{% extends "templates/includes/pixtron_portal/base.html" %}
+{% from "templates/includes/pixtron_portal/macros.html" import status_badge, progress_bar, serial_copy %}
+
+{% block portal_content %}
+<section class="px-page-head">
+	<div>
+		<h1 class="px-page-h1">Warranty Tracking</h1>
+		<p class="px-page-sub">Track remaining coverage, expiry timelines, and service eligibility for each registered television.</p>
+	</div>
+	{% if actions and actions.any_can_register_warranty %}
+	<a href="/register-warranty" class="px-btn px-btn-primary">Register Warranty</a>
+	{% endif %}
+</section>
+
+<!-- Compact Toolbar -->
+<div class="px-toolbar">
+	<div class="px-search-wrap">
+		<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+		<input id="pxWarrantySearch" type="search" class="px-input" placeholder="Search model or serial..." value="{{ filters.search | e }}">
+	</div>
+	<select id="pxWarrantyStatusFilter" class="px-select" aria-label="Filter by warranty status">
+		<option value="">All statuses</option>
+		{% for st in ["Active", "Expiring Soon", "Expired", "Not Registered", "Unknown"] %}
+		<option value="{{ st }}" {% if filters.warranty_status == st %}selected{% endif %}>{{ st }}</option>
+		{% endfor %}
+	</select>
+	<span id="pxWarrantyMeta" class="px-result-count">{{ warranties.total }} record{% if warranties.total != 1 %}s{% endif %}</span>
+</div>
+
+<!-- Status Legend -->
+<div class="px-legend-bar" aria-label="Warranty status guide">
+	<span class="px-legend-item">{{ status_badge("Active", "green") }} More than 30 days left</span>
+	<span class="px-legend-item">{{ status_badge("Expiring Soon", "orange") }} 0–30 days left</span>
+	<span class="px-legend-item">{{ status_badge("Expired", "red") }} Past expiry</span>
+	<span class="px-legend-item">{{ status_badge("Not Registered", "grey") }} No registration</span>
+	<span class="px-legend-item">{{ status_badge("Unknown", "grey") }} Missing dates</span>
+</div>
+
+<!-- Warranty Coverage Cards -->
+<div id="pxWarrantyContainer">
+	{% if warranties["items"] %}
+	<div class="px-warranty-grid" data-count="{{ warranties['items'] | length }}">
+		{% for p in warranties["items"] %}
+		<article class="px-warranty-card">
+			<div class="px-wc-top">
+				<div class="px-wc-thumb">
+					<img src="{{ p.image or '/assets/pixtron/images/pixtron-tv-dark.jpg' }}" alt="{{ p.product_name }}" loading="lazy">
+				</div>
+				<div style="flex: 1; min-width: 0;">
+					<div class="px-product-head">
+						<div style="min-width: 0;">
+							<h2 class="px-product-name">{{ p.product_name }}</h2>
+							<div class="px-product-code">Model {{ p.item_code }}</div>
+						</div>
+						{{ status_badge(p.warranty_status, p.warranty_color) }}
+					</div>
+				</div>
+			</div>
+
+			{{ serial_copy(p.serial_no) }}
+
+			<div class="px-warranty-box" style="margin-bottom: 0;">
+				<div class="px-warranty-top">
+					<span class="px-warranty-days" style="font-size: 18px;">
+						{% if p.remaining_days is not none %}
+							{% if p.remaining_days < 0 %}Expired {{ p.remaining_days | abs }}d ago
+							{% elif p.remaining_days == 0 %}Expires today
+							{% else %}{{ p.remaining_days }} days left{% endif %}
+						{% else %}Not available{% endif %}
+					</span>
+					<span class="px-warranty-exp">{{ "Eligible for service" if p.is_under_warranty else "Paid service only" }}</span>
+				</div>
+				{{ progress_bar(p.progress_percent, p.warranty_color, p.remaining_days, p.warranty_duration_days) }}
+				<div class="px-wc-dates">
+					<span>Start: {{ p.warranty_start_date or "—" }}</span>
+					<span>Expiry: {{ p.warranty_expiry_date or "—" }}</span>
+				</div>
+			</div>
+
+			<div class="px-featured-actions" style="justify-content: space-between;">
+				<a href="/pixtron-portal/product-details?serial_no={{ p.serial_no | urlencode }}" class="px-btn px-btn-secondary px-btn-sm">View Details</a>
+				{% if p.can_register_warranty %}
+				<a href="/register-warranty" class="px-btn px-btn-primary px-btn-sm">Register Warranty</a>
+				{% elif p.can_request_installation %}
+				<a href="/installation-request" class="px-btn px-btn-primary px-btn-sm">Request Installation</a>
+				{% elif p.can_track_installation %}
+				<a href="/pixtron-portal/product-details?serial_no={{ p.serial_no | urlencode }}#installation" class="px-btn px-btn-primary px-btn-sm">Track Installation</a>
+				{% elif p.can_request_service %}
+				<a href="/pixtron-portal/service-requests?serial_no={{ p.serial_no | urlencode }}" class="px-btn px-btn-primary px-btn-sm">Request Service</a>
+				{% endif %}
+			</div>
+		</article>
+		{% endfor %}
+	</div>
+	{% else %}
+	<div class="px-card px-empty">
+		<div class="px-empty-icon" aria-hidden="true">
+			<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+		</div>
+		<div class="px-empty-title">No warranties found</div>
+		<p>Register your Pixtron television to start tracking warranty protection and expiry dates.</p>
+		<a href="/register-warranty" class="px-btn px-btn-primary">Register Warranty</a>
+	</div>
+	{% endif %}
+</div>
+{% endblock %}
+
+{% block portal_scripts %}
+<script>
+(function () {
+	const searchEl = document.getElementById("pxWarrantySearch");
+	const statusEl = document.getElementById("pxWarrantyStatusFilter");
+	const metaEl = document.getElementById("pxWarrantyMeta");
+	const container = document.getElementById("pxWarrantyContainer");
+	let timer = null;
+
+	function renderCards(data) {
+		metaEl.textContent = data.total + " record" + (data.total === 1 ? "" : "s");
+		if (!data.items.length) {
+			container.innerHTML = '<div class="px-card px-empty"><div class="px-empty-title">No matching warranty records</div><p>Try clearing your search or status filter.</p><a href="/register-warranty" class="px-btn px-btn-secondary">Register Warranty</a></div>';
+			return;
+		}
+		const P = window.PixtronPortal;
+		let html = '<div class="px-warranty-grid" data-count="' + data.items.length + '">';
+		data.items.forEach(function (p) {
+			const src = p.image || P.FALLBACK_IMAGE;
+			const url = "/pixtron-portal/product-details?serial_no=" + encodeURIComponent(p.serial_no);
+			html += '<article class="px-warranty-card">' +
+				'<div class="px-wc-top"><div class="px-wc-thumb"><img src="' + P.escapeHtml(src) + '" alt="' + P.escapeHtml(p.product_name) + '" loading="lazy"></div>' +
+				'<div style="flex:1;min-width:0;"><div class="px-product-head"><div style="min-width:0;"><h2 class="px-product-name">' + P.escapeHtml(p.product_name) + '</h2><div class="px-product-code">Model ' + P.escapeHtml(p.item_code) + "</div></div>" + P.renderBadge(p.warranty_status) + "</div></div></div>" +
+				P.renderCopySerial(p.serial_no) +
+				'<div class="px-warranty-box" style="margin-bottom:0;"><div class="px-warranty-top"><span class="px-warranty-days" style="font-size:18px;">' + P.remainingText(p.remaining_days) + '</span><span class="px-warranty-exp">' + (p.is_under_warranty ? "Eligible for service" : "Paid service only") + "</span></div>" +
+				P.renderProgress(p.progress_percent, p.warranty_color, p.remaining_days, p.warranty_duration_days) +
+				'<div class="px-wc-dates"><span>Start: ' + P.formatDate(p.warranty_start_date) + "</span><span>Expiry: " + P.formatDate(p.warranty_expiry_date) + "</span></div></div>" +
+			let actionBtn = "";
+			if (p.can_register_warranty) {
+				actionBtn = '<a href="/register-warranty" class="px-btn px-btn-primary px-btn-sm">Register Warranty</a>';
+			} else if (p.can_request_installation) {
+				actionBtn = '<a href="/installation-request" class="px-btn px-btn-primary px-btn-sm">Request Installation</a>';
+			} else if (p.can_track_installation) {
+				actionBtn = '<a href="' + url + '#installation" class="px-btn px-btn-primary px-btn-sm">Track Installation</a>';
+			} else if (p.can_request_service) {
+				actionBtn = '<a href="/pixtron-portal/service-requests?serial_no=' + encodeURIComponent(p.serial_no) + '" class="px-btn px-btn-primary px-btn-sm">Request Service</a>';
+			}
+			html += '<div class="px-featured-actions" style="justify-content:space-between;"><a href="' + url + '" class="px-btn px-btn-secondary px-btn-sm">View Details</a>' + actionBtn + "</div>" +
+				"</article>";
+		});
+		html += "</div>";
+		container.innerHTML = html;
+	}
+
+	function load() {
+		container.innerHTML = '<div class="px-warranty-grid"><div class="px-card"><div class="px-skeleton" style="height:190px;"></div></div></div>';
+		window.PixtronPortal.call("pixtron.portal.api.get_customer_warranties", {
+			search: searchEl.value.trim(),
+			warranty_status: statusEl.value,
+			page: 1,
+			page_size: 20,
+		}).then(renderCards);
+	}
+
+	statusEl.addEventListener("change", load);
+	searchEl.addEventListener("input", function () {
+		clearTimeout(timer);
+		timer = setTimeout(load, 250);
+	});
+})();
+</script>
+{% endblock %}

@@ -286,3 +286,12 @@ extend_doctype_class = {
         "pixtron.api.WarrantyClaimMixin"
     ]
 }
+
+# Pixtron Self-Service Portal routing & setup
+get_website_user_home_page = "pixtron.portal.auth.get_portal_home_page"
+role_home_page = {
+	"Pixtron Admin": "pixtron-portal/admin-dashboard",
+	"Pixtron Dealer": "pixtron-portal/dealer-dashboard",
+	"End Customer": "pixtron-portal/customer-dashboard",
+}
+after_migrate = ["pixtron.portal.setup.ensure_portal_configuration"]

@@ -1,0 +1,89 @@
+{% extends "templates/includes/pixtron_admin/base.html" %}
+
+{% block admin_content %}
+{% set s = w.summary %}
+{% set f = w.filters %}
+<div class="pa-head">
+	<div>
+		<h1 class="pa-title">Warranty Management</h1>
+		<p class="pa-sub">Registrations, expiry tracking, pending dealer warranties, and claim review</p>
+	</div>
+	<div class="pa-actions"><a href="/app/warranty-register" class="pa-btn pa-btn-secondary">Open in Desk</a></div>
+</div>
+
+<section class="pa-kpi-grid-6">
+	<div class="pa-kpi"><div class="pa-kpi-label">Registrations</div><div class="pa-kpi-val">{{ s.total_registrations }}</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Active (&gt;30d)</div><div class="pa-kpi-val">{{ s.active }}</div><div class="pa-kpi-hint good">Valid coverage</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Expiring &le;30d</div><div class="pa-kpi-val">{{ s.expiring_30d }}</div><div class="pa-kpi-hint warn">Renewal alerts</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Expired</div><div class="pa-kpi-val">{{ s.expired }}</div><div class="pa-kpi-hint bad">Out of warranty</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Pending Reg.</div><div class="pa-kpi-val">{{ s.pending_registrations }}</div><div class="pa-kpi-hint warn">DSR awaiting activation</div></div>
+	<div class="pa-kpi"><div class="pa-kpi-label">Claims (Open/All)</div><div class="pa-kpi-val">{{ s.open_claims }} / {{ s.total_claims }}</div></div>
+</section>
+
+<form method="get" action="/pixtron-portal/admin-warranty" class="pa-toolbar">
+	<input type="text" name="search" value="{{ f.search }}" class="pa-input" placeholder="Search serial, customer, email..." style="width:260px;">
+	<select name="status" class="pa-select">
+		<option value="">All statuses</option>
+		<option value="Active" {% if f.status == "Active" %}selected{% endif %}>Active</option>
+		<option value="Expiring Soon" {% if f.status == "Expiring Soon" %}selected{% endif %}>Expiring Soon</option>
+		<option value="Expired" {% if f.status == "Expired" %}selected{% endif %}>Expired</option>
+		<option value="Registration Pending" {% if f.status == "Registration Pending" %}selected{% endif %}>Registration Pending</option>
+	</select>
+	<select name="dealer" class="pa-select">
+		<option value="">All dealers</option>
+		{% for dname in w.dealer_options %}
+		<option value="{{ dname }}" {% if f.dealer == dname %}selected{% endif %}>{{ dname }}</option>
+		{% endfor %}
+	</select>
+	<button type="submit" class="pa-btn pa-btn-primary pa-btn-sm">Apply</button>
+	<a href="/pixtron-portal/admin-warranty" class="pa-btn pa-btn-ghost pa-btn-sm">Reset</a>
+</form>
+
+<section class="pa-card pa-card-flush" style="margin-bottom:16px;">
+	<div class="pa-card-head" style="padding:16px 20px 0;"><h2 class="pa-card-title">Warranty Registrations</h2></div>
+	<div class="pa-table-wrap" style="margin-top:10px;">
+		<table class="pa-table">
+			<thead><tr><th>ID</th><th>Serial</th><th>Product</th><th>Customer</th><th>Dealer</th><th>Purchase</th><th>Expiry</th><th>Days Left</th><th>Status</th></tr></thead>
+			<tbody>
+				{% for r in w.registrations %}
+				<tr>
+					<td class="pa-mono">{{ r.name }}</td>
+					<td><a href="/pixtron-portal/admin-traceability?serial_no={{ r.serial_no | urlencode }}" class="pa-mono" style="color:var(--pa-accent);">{{ r.serial_no }}</a></td>
+					<td>{{ r.product }}</td>
+					<td>{{ r.customer_name }}<br><small style="color:var(--pa-muted);">{{ r.customer_email }}</small></td>
+					<td>{{ r.dealer }}</td>
+					<td>{{ r.purchase_date or "—" }}</td>
+					<td>{{ r.expiry_date or "—" }}</td>
+					<td class="pa-mono">{{ r.days_left if r.days_left is not none else "—" }}</td>
+					<td><span class="pa-badge pa-badge-{{ r.color }}">{{ r.status }}</span></td>
+				</tr>
+				{% else %}<tr><td colspan="9" class="pa-empty">No matching warranty records.</td></tr>{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</section>
+
+<section class="pa-card pa-card-flush">
+	<div class="pa-card-head" style="padding:16px 20px 0;">
+		<div><h2 class="pa-card-title">Warranty Claim History</h2><p class="pa-card-desc">Claims require manual admin/service review — never auto-approved solely by expiry date</p></div>
+		<a href="/pixtron-portal/admin-services" class="pa-btn pa-btn-ghost pa-btn-sm">Manage in Services &rarr;</a>
+	</div>
+	<div class="pa-table-wrap" style="margin-top:10px;">
+		<table class="pa-table">
+			<thead><tr><th>Claim</th><th>Serial</th><th>Customer</th><th>Warranty Status</th><th>Date</th><th>Status</th></tr></thead>
+			<tbody>
+				{% for c in w.claims %}
+				<tr>
+					<td><a href="/app/warranty-claim/{{ c.name | urlencode }}" class="pa-mono">{{ c.name }}</a></td>
+					<td class="pa-mono">{{ c.serial_no or "—" }}</td>
+					<td>{{ c.customer }}</td>
+					<td>{{ c.warranty_amc_status or "—" }}</td>
+					<td>{{ c.complaint_date }}</td>
+					<td><span class="pa-badge pa-badge-{{ 'green' if c.status == 'Closed' else 'orange' }}">{{ c.status }}</span></td>
+				</tr>
+				{% else %}<tr><td colspan="6" class="pa-empty">No warranty claims.</td></tr>{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</section>
+{% endblock %}

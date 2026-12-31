@@ -1,0 +1,42 @@
+{% extends "templates/includes/pixtron_admin/base.html" %}
+
+{% block admin_content %}
+<div class="pa-head">
+	<div>
+		<h1 class="pa-title">Notifications &amp; Alert Center</h1>
+		<p class="pa-sub">Live operational alerts across inventory, manufacturing, sales, warranties, installations, and service</p>
+	</div>
+	<span class="pa-badge pa-badge-orange">{{ n.total }} alerts</span>
+</div>
+
+{% if n.by_category %}
+<div class="pa-toolbar">
+	{% for cat, cnt in n.by_category.items() %}
+	<span class="pa-badge pa-badge-grey">{{ cat }}: {{ cnt }}</span>
+	{% endfor %}
+</div>
+{% endif %}
+
+<section class="pa-card pa-card-flush">
+	{% if n.alerts %}
+	<div class="pa-table-wrap">
+		<table class="pa-table">
+			<thead><tr><th>Category</th><th>Alert</th><th>Details</th><th>Date</th><th style="text-align:right;">Open</th></tr></thead>
+			<tbody>
+				{% for a in n.alerts %}
+				<tr>
+					<td><span class="pa-badge pa-badge-{{ a.severity }}">{{ a.category }}</span></td>
+					<td><strong>{{ a.title }}</strong></td>
+					<td style="color:var(--pa-muted);">{{ a.detail }}</td>
+					<td class="pa-mono">{{ a.date }}</td>
+					<td style="text-align:right;"><a href="{{ a.href }}" class="pa-btn pa-btn-secondary pa-btn-sm">View</a></td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<div class="pa-empty">No active alerts — everything looks clear.</div>
+	{% endif %}
+</section>
+{% endblock %}

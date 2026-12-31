@@ -1,0 +1,140 @@
+{% extends "templates/includes/pixtron_admin/base.html" %}
+
+{% block admin_content %}
+<div class="pa-head">
+	<div>
+		<h1 class="pa-title">Dealer Management</h1>
+		<p class="pa-sub">Partner accounts (`Customer.custom_is_dealer = 1`), inventory, retail sales, and portal access</p>
+	</div>
+	<div class="pa-actions">
+		<button id="paOpenCreateDealer" type="button" class="pa-btn pa-btn-primary">Create Dealer</button>
+		<a href="/app/customer?custom_is_dealer=1" class="pa-btn pa-btn-secondary">Open in Desk</a>
+	</div>
+</div>
+
+<form method="get" action="/pixtron-portal/admin-dealers" class="pa-toolbar">
+	<input type="text" name="search" value="{{ dl.search }}" class="pa-input" placeholder="Search dealer name, email, location..." style="width:300px;">
+	<button type="submit" class="pa-btn pa-btn-secondary pa-btn-sm">Search</button>
+	<span style="margin-left:auto; font-size:12px; color:var(--pa-muted);">{{ dl.total }} dealers</span>
+</form>
+
+<section class="pa-card pa-card-flush">
+	<div class="pa-table-wrap">
+		<table class="pa-table">
+			<thead>
+				<tr>
+					<th>Dealer</th><th>Contact</th><th>Received</th><th>Avail.</th><th>Retail Sales</th><th>Warranties (Reg/Pend)</th><th>Retail Rev.</th><th>Outstanding</th><th>Portal Access</th><th style="text-align:right;">Actions</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for d in dl.dealers %}
+				<tr>
+					<td><strong>{{ d.customer_name }}</strong><br><small style="color:var(--pa-muted);">{{ d.location }}</small></td>
+					<td>{{ d.email_id or "—" }}<br><small style="color:var(--pa-muted);">{{ d.mobile_no or "" }}</small></td>
+					<td class="pa-mono">{{ d.total_received }}</td>
+					<td class="pa-mono">{{ d.available_stock }}</td>
+					<td class="pa-mono">{{ d.total_retail_sales }}</td>
+					<td class="pa-mono">{{ d.registered_warranties }} / {{ d.pending_warranties }}</td>
+					<td class="pa-mono">&#8377;{{ "{:,.0f}".format(d.recorded_retail_revenue) }}</td>
+					<td class="pa-mono">&#8377;{{ "{:,.0f}".format(d.outstanding) }}</td>
+					<td>
+						{% if d.has_portal_role %}
+							<span class="pa-badge pa-badge-green">Enabled</span>
+						{% elif d.has_user %}
+							<span class="pa-badge pa-badge-orange">Role Missing</span>
+						{% else %}
+							<span class="pa-badge pa-badge-grey">No User</span>
+						{% endif %}
+					</td>
+					<td style="text-align:right; white-space:nowrap;">
+						<button type="button" class="pa-btn pa-btn-secondary pa-btn-sm" data-dealer-view="{{ d.name }}">View</button>
+						{% if d.has_user %}
+						<button type="button" class="pa-btn pa-btn-ghost pa-btn-sm" data-dealer-access="{{ d.name }}" data-enable="{{ 0 if d.has_portal_role else 1 }}">{{ "Revoke" if d.has_portal_role else "Enable" }}</button>
+						{% endif %}
+					</td>
+				</tr>
+				{% else %}<tr><td colspan="10" class="pa-empty">No dealers found.</td></tr>{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</section>
+
+<!-- Dealer Detail Modal -->
+<div id="paDealerModal" class="pa-modal-bg" role="dialog" aria-modal="true">
+	<div class="pa-modal">
+		<div class="pa-card-head"><h2 id="paDealerModalTitle" class="pa-card-title">Dealer Details</h2><button type="button" class="pa-btn pa-btn-ghost pa-btn-sm" onclick="document.getElementById('paDealerModal').classList.remove('open')">Close</button></div>
+		<div id="paDealerModalBody"></div>
+	</div>
+</div>
+
+<!-- Create Dealer Modal -->
+<div id="paCreateDealerModal" class="pa-modal-bg" role="dialog" aria-modal="true">
+	<div class="pa-modal" style="max-width:460px;">
+		<div class="pa-card-head"><h2 class="pa-card-title">Create Dealer</h2><button type="button" class="pa-btn pa-btn-ghost pa-btn-sm" onclick="document.getElementById('paCreateDealerModal').classList.remove('open')">Close</button></div>
+		<div style="display:flex; flex-direction:column; gap:12px;">
+			<input id="paNewDealerName" class="pa-input" placeholder="Dealer Name *" required>
+			<input id="paNewDealerEmail" type="email" class="pa-input" placeholder="Email Address">
+			<input id="paNewDealerMobile" class="pa-input" placeholder="Mobile Number">
+			<input id="paNewDealerTerritory" class="pa-input" placeholder="Territory / Location (optional)">
+			<button id="paSubmitCreateDealer" type="button" class="pa-btn pa-btn-primary">Create Dealer Account</button>
+		</div>
+	</div>
+</div>
+{% endblock %}
+
+{% block admin_scripts %}
+<script>
+(function () {
+	const esc = PixtronAdmin.esc;
+	document.getElementById("paOpenCreateDealer").addEventListener("click", function () {
+		document.getElementById("paCreateDealerModal").classList.add("open");
+	});
+	document.getElementById("paSubmitCreateDealer").addEventListener("click", function () {
+		const name = document.getElementById("paNewDealerName").value.trim();
+		if (!name) return PixtronAdmin.toast("Dealer name is required");
+		PixtronAdmin.call("pixtron.portal.admin.api.create_admin_dealer", {
+			customer_name: name,
+			email_id: document.getElementById("paNewDealerEmail").value.trim(),
+			mobile_no: document.getElementById("paNewDealerMobile").value.trim(),
+			territory: document.getElementById("paNewDealerTerritory").value.trim(),
+		}).then(function (r) {
+			PixtronAdmin.toast("Created dealer: " + r.name);
+			setTimeout(function () { location.reload(); }, 600);
+		}).catch(function () { PixtronAdmin.toast("Unable to create dealer"); });
+	});
+	document.addEventListener("click", function (e) {
+		const v = e.target.closest("[data-dealer-view]");
+		if (v) {
+			const name = v.getAttribute("data-dealer-view");
+			const modal = document.getElementById("paDealerModal");
+			document.getElementById("paDealerModalTitle").textContent = name;
+			document.getElementById("paDealerModalBody").innerHTML = "Loading...";
+			modal.classList.add("open");
+			PixtronAdmin.call("pixtron.portal.admin.api.get_admin_dealer_detail", { dealer_name: name }).then(function (d) {
+				let html = '<div class="pa-kv" style="margin-bottom:16px;">'
+					+ '<div><div class="pa-kv-k">Email</div><div class="pa-kv-v">' + esc(d.dealer.email_id || "—") + '</div></div>'
+					+ '<div><div class="pa-kv-k">Delivery Notes</div><div class="pa-kv-v">' + d.delivery_notes.length + '</div></div>'
+					+ '<div><div class="pa-kv-k">Available Serials</div><div class="pa-kv-v">' + d.available_serials.length + '</div></div>'
+					+ '<div><div class="pa-kv-k">Retail Sales</div><div class="pa-kv-v">' + d.retail_sales.length + '</div></div></div>'
+					+ '<div style="margin-bottom:12px;"><a href="/app/customer/' + encodeURIComponent(d.dealer.name) + '" class="pa-btn pa-btn-secondary pa-btn-sm">Edit in ERPNext Desk</a></div>'
+					+ '<h3 class="pa-card-title" style="margin:12px 0 8px;">Invoices</h3>'
+					+ '<table class="pa-table"><thead><tr><th>Invoice</th><th>Date</th><th>Total</th><th>Outstanding</th></tr></thead><tbody>'
+					+ d.invoices.map(function (i) { return '<tr><td class="pa-mono">' + esc(i.name) + '</td><td>' + esc(i.posting_date) + '</td><td class="pa-mono">' + PixtronAdmin.money(i.base_grand_total) + '</td><td class="pa-mono">' + PixtronAdmin.money(i.outstanding_amount) + '</td></tr>'; }).join("")
+					+ '</tbody></table>';
+				document.getElementById("paDealerModalBody").innerHTML = html;
+			});
+		}
+		const acc = e.target.closest("[data-dealer-access]");
+		if (acc) {
+			PixtronAdmin.call("pixtron.portal.admin.api.manage_dealer_portal_access", {
+				dealer_name: acc.getAttribute("data-dealer-access"),
+				enable: Number(acc.getAttribute("data-enable")),
+			}).then(function (r) {
+				PixtronAdmin.toast("Portal access " + r.status + " for " + r.user);
+				setTimeout(function () { location.reload(); }, 600);
+			}).catch(function () { PixtronAdmin.toast("Failed to update access"); });
+		}
+	});
+})();
+</script>
+{% endblock %}

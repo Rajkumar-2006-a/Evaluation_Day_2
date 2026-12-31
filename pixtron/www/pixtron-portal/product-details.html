@@ -1,0 +1,229 @@
+{% extends "templates/includes/pixtron_portal/base.html" %}
+{% from "templates/includes/pixtron_portal/macros.html" import status_badge, progress_bar, product_image, serial_copy %}
+
+{% block portal_content %}
+<nav class="px-breadcrumb" aria-label="Breadcrumb">
+	<a href="/pixtron-portal/my-products">My Products</a>
+	<span>/</span>
+	<span style="color: var(--px-ink);">{{ details.product.product_name if details else "Product Details" }}</span>
+</nav>
+
+{% if error_message %}
+<div class="px-card px-empty">
+	<div class="px-empty-icon" aria-hidden="true">
+		<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+	</div>
+	<div class="px-empty-title">Unable to view product</div>
+	<p>{{ error_message }}</p>
+	<a href="/pixtron-portal/my-products" class="px-btn px-btn-primary">Back to My Products</a>
+</div>
+{% elif details %}
+{% set p = details.product %}
+{% set w = details.warranty %}
+{% set inst = details.installation %}
+
+<!-- Hero Product Card -->
+<section class="px-card">
+	<div class="px-detail-grid">
+		{{ product_image(p.image, p.product_name, "px-detail-media") }}
+		<div>
+			<div class="px-featured-head">
+				<div>
+					<h1 class="px-page-h1" style="margin-bottom: 10px;">{{ p.product_name }}</h1>
+					{{ serial_copy(p.serial_no) }}
+				</div>
+				{{ status_badge(w.status, w.color) }}
+			</div>
+
+			<div class="px-kv-grid" style="padding: 20px 0; border-top: 1px solid var(--px-border-subtle); border-bottom: 1px solid var(--px-border-subtle); margin-bottom: 20px;">
+				<div>
+					<div class="px-mini-label">Model code</div>
+					<div class="px-mini-val">{{ p.item_code }}</div>
+				</div>
+				<div>
+					<div class="px-mini-label">Manufactured</div>
+					<div class="px-mini-val">{{ p.manufacturing_date or "—" }}</div>
+				</div>
+				<div>
+					<div class="px-mini-label">Purchase date</div>
+					<div class="px-mini-val">{{ p.purchase_date or "—" }}</div>
+				</div>
+				<div>
+					<div class="px-mini-label">Authorized dealer</div>
+					<div class="px-mini-val">{{ p.dealer_name or "Pixtron Direct" }}</div>
+				</div>
+			</div>
+
+			<div class="px-featured-actions">
+				<a href="/pixtron-portal/service-requests?serial_no={{ p.serial_no | urlencode }}" class="px-btn px-btn-primary">Raise Service Request</a>
+				<a href="/pixtron-portal/warranty-tracking" class="px-btn px-btn-secondary">Warranty Tracking</a>
+				<a href="#service-history" class="px-btn px-btn-ghost">View Service History</a>
+				{% if details.eligibility.can_register_warranty %}
+				<a href="/register-warranty" class="px-btn px-btn-secondary">Register Warranty</a>
+				{% endif %}
+				{% if details.eligibility.can_request_installation %}
+				<a href="/installation-request" class="px-btn px-btn-secondary">Request Installation</a>
+				{% elif details.eligibility.can_track_installation %}
+				<a href="#installation" class="px-btn px-btn-secondary">Track Installation</a>
+				{% endif %}
+			</div>
+		</div>
+	</div>
+</section>
+
+<!-- Warranty Coverage & Installation -->
+<div class="px-two-col">
+	<section class="px-card">
+		<div class="px-card-head">
+			<div>
+				<h2 class="px-card-title">Warranty coverage</h2>
+				<p class="px-card-desc">Protection period and remaining duration</p>
+			</div>
+			{{ status_badge(w.status, w.color) }}
+		</div>
+
+		<div class="px-warranty-box">
+			<div class="px-warranty-top">
+				<span class="px-warranty-days">
+					{% if w.remaining_days is not none %}
+						{% if w.remaining_days < 0 %}Expired {{ w.remaining_days | abs }}d ago
+						{% elif w.remaining_days == 0 %}Expires today
+						{% else %}{{ w.remaining_days }} days remaining{% endif %}
+					{% else %}Dates unavailable{% endif %}
+				</span>
+				<span class="px-warranty-exp">{{ (w.duration_days ~ " days total") if w.duration_days else "—" }}</span>
+			</div>
+			{{ progress_bar(w.progress_percent, w.color, w.remaining_days, w.duration_days) }}
+			<div class="px-wc-dates">
+				<span>Start: {{ w.start_date or "—" }}</span>
+				<span>Expiry: {{ w.expiry_date or "—" }}</span>
+			</div>
+		</div>
+
+		<div class="px-kv-grid">
+			<div>
+				<div class="px-mini-label">Registered on</div>
+				<div class="px-mini-val">{{ w.registration_date or "Not Registered" }}</div>
+			</div>
+			<div>
+				<div class="px-mini-label">Service eligibility</div>
+				<div class="px-mini-val">{{ "Under warranty" if w.is_under_warranty else "Out of warranty" }}</div>
+			</div>
+		</div>
+	</section>
+
+	<section id="installation" class="px-card">
+		<div class="px-card-head">
+			<div>
+				<h2 class="px-card-title">Installation details</h2>
+				<p class="px-card-desc">Setup and technician scheduling</p>
+			</div>
+			{% if inst %}{{ status_badge(inst.status) }}{% endif %}
+		</div>
+
+		{% if inst %}
+		<div class="px-kv-grid" style="margin-bottom: 16px;">
+			<div>
+				<div class="px-mini-label">Request ID</div>
+				<div class="px-mini-val"><code class="px-serial-code">{{ inst.name }}</code></div>
+			</div>
+			<div>
+				<div class="px-mini-label">Status</div>
+				<div class="px-mini-val">{{ inst.status }}</div>
+			</div>
+			<div>
+				<div class="px-mini-label">Scheduled date</div>
+				<div class="px-mini-val">{{ inst.installation_date or inst.preferred_date or "—" }}</div>
+			</div>
+			<div>
+				<div class="px-mini-label">Completed on</div>
+				<div class="px-mini-val">{{ (inst.completed_on or "")[:10] or "—" }}</div>
+			</div>
+		</div>
+		{% if details.eligibility.can_request_installation %}
+		<a href="/installation-request" class="px-btn px-btn-secondary px-btn-sm">Request Installation</a>
+		{% endif %}
+		{% else %}
+		<div class="px-empty" style="padding: 20px 12px;">
+			<div class="px-empty-title">No installation request yet</div>
+			<p>Book a certified Pixtron technician for setup or wall mounting.</p>
+			{% if details.eligibility.can_request_installation %}
+			<a href="/installation-request" class="px-btn px-btn-secondary px-btn-sm">Request Installation</a>
+			{% endif %}
+		</div>
+		{% endif %}
+	</section>
+</div>
+
+<!-- Service History -->
+<section id="service-history" class="px-card" style="margin-top: 24px;">
+	<div class="px-card-head">
+		<div>
+			<h2 class="px-card-title">Service history</h2>
+			<p class="px-card-desc">Warranty claims and maintenance visits</p>
+		</div>
+		<span style="font-size: 13px; color: var(--px-ink-muted);">Current: <strong style="color: var(--px-ink);">{{ details.service_history.current_status }}</strong></span>
+	</div>
+
+	<h3 style="font-size: 13px; font-weight: 600; color: var(--px-ink-muted); margin: 0 0 10px;">Warranty claims</h3>
+	{% if details.service_history.claims %}
+	<div class="px-table-wrap" style="margin-bottom: 24px;">
+		<table class="px-table">
+			<thead>
+				<tr>
+					<th>Claim ID</th>
+					<th>Issue Date</th>
+					<th>Coverage</th>
+					<th>Status</th>
+					<th>Resolved</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for c in details.service_history.claims %}
+				<tr>
+					<td><code class="px-serial-code">{{ c.name }}</code></td>
+					<td>{{ c.complaint_date or "—" }}</td>
+					<td>{{ c.warranty_amc_status or "—" }}</td>
+					<td>{{ status_badge(c.status) }}</td>
+					<td>{{ (c.resolution_date or "")[:10] or "—" }}</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<p style="font-size: 13.5px; color: var(--px-ink-muted); margin: 0 0 24px;">No warranty claims raised for this television.</p>
+	{% endif %}
+
+	<h3 style="font-size: 13px; font-weight: 600; color: var(--px-ink-muted); margin: 0 0 10px;">Maintenance &amp; repair visits</h3>
+	{% if details.service_history.visits %}
+	<div class="px-table-wrap">
+		<table class="px-table">
+			<thead>
+				<tr>
+					<th>Visit ID</th>
+					<th>Date</th>
+					<th>Status</th>
+					<th>Replacement</th>
+					<th>Linked Claim</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for v in details.service_history.visits %}
+				<tr>
+					<td><code class="px-serial-code">{{ v.name }}</code></td>
+					<td>{{ v.visit_date or "—" }}</td>
+					<td>{{ status_badge(v.completion_status) }}</td>
+					<td>{% if v.replacement_required %}{{ status_badge("Replacement Needed", "orange") }}{% else %}No{% endif %}</td>
+					<td>{% if v.linked_claim %}<code class="px-serial-code">{{ v.linked_claim }}</code>{% else %}—{% endif %}</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<p style="font-size: 13.5px; color: var(--px-ink-muted); margin: 0;">No maintenance visits recorded for this television.</p>
+	{% endif %}
+</section>
+{% endif %}
+{% endblock %}
